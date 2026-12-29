@@ -135,6 +135,12 @@ En este orden; gana la primera que aplique:
 6. Reglas del español.
 
 - Para separar "solo inglesa" de "ambigua", el script de `datos` cruza CMU contra una lista amplia de formas del español (incluidas conjugaciones) con licencia abierta. El archivo generado marca cada entrada con una de las dos clases; el motor no necesita un léxico del español en tiempo de ejecución.
+- Precisiones al orden:
+  - Las siglas de la tabla fija (2.4) se resuelven antes que el diccionario de inglés, porque CMU trae lecturas propias para `mc`, `og` o `la`. En un verso escrito todo en mayúsculas, `LA` es el artículo.
+  - Las partículas del español (la lista de átonas de 1.4, salvo `sin`) nunca se leen en inglés, aunque sus vecinas sean inglesas (*el flow*).
+  - De CMU se omiten las letras sueltas, salvo `a` e `i`, para que la conjunción `y` no se lea como letra inglesa.
+  - La versión sin tildes de una forma del español también cuenta como español (*corazon*), porque es habitual omitirlas al escribir.
+- El léxico del español sale del diccionario ortográfico RLA-ES de LibreOffice (variante de Perú), expandiendo sus afijos. Se usa solo al generar.
 - Casos de referencia: `flow` → `flou`; `beat` → `bit`; `cash` → `kach`, que rima en asonante con *más*; `flow` / `show` riman en consonante.
 
 ### 2.4 Siglas
@@ -146,7 +152,8 @@ En este orden; gana la primera que aplique:
 
 ### 2.5 Números en dígitos
 
-- Un número escrito con dígitos se lee como sus palabras en español (*24* → veinticuatro); si sus palabras vecinas inmediatas son solo inglesas, en inglés.
+- Un número escrito con dígitos se lee siempre, como sus palabras en español (*24* → veinticuatro); si hay diccionario de inglés y sus palabras vecinas inmediatas son solo inglesas, en inglés.
+- Los separadores (`/`, `.`, `,`) cortan: *24/7* son dos números. Con ceros a la izquierda o más de 12 cifras se lee cifra por cifra.
 - Todas las sílabas de un número comparten el rango del número completo en el texto; es la única excepción al invariante de offsets por sílaba.
 
 ### 2.6 Diccionario del usuario

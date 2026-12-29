@@ -11,13 +11,11 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 1, fonética del español.** Paquete `paquetes/motor`: grafema a fonema con perfil fonético, silabeo, acento prosódico y conteo de sílabas gramaticales y métricas con sinalefas. 159 tests en verde, typecheck y lint sin errores. Publicado en `main`.
 
-## En curso
-
-- **Fase 2, inglés, siglas, números y diccionario del usuario.** Rama `feat/ingles-siglas-numeros`. Tareas en `odd/tasks/ingles-siglas-numeros.md`.
+- **Fase 2, inglés, siglas, números y diccionario del usuario.** Paquete `paquetes/datos` que genera el diccionario de inglés adaptado a partir de CMUdict (123.983 palabras, 687 KB con brotli) y lectura en el motor según el orden de la especificación 2.3. 434 tests en verde. Detalle y mediciones en `odd/tasks/ingles-siglas-numeros.md`.
 
 ## Pendiente
 
-- Fase 3: rima.
+- Fase 3: rima. Es la siguiente.
 - Fase 4: editor de barras.
 - Fase 5: reproductor de beats.
 - Fase 6: entrenador de freestyle y copia local.
@@ -32,6 +30,13 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - No separa sílabas por prefijo: *subrayar* se silabea su-bra-yar.
 - Las reglas de contexto solo miran la palabra anterior: *tú como siempre* marca «como» como verbo.
+- Varias palabras ambiguas juntas se leen en español: *real time*, *come to me*.
+- La adaptación del inglés es literal según la tabla: `rock` sale `rak`.
+- El apóstrofo final no se reconoce: *livin'* se lee como *livin*.
+
+## Pendiente de entorno
+
+- Bun no está instalado en esta máquina; hace falta antes de la Fase 8. Cuando esté, el script `generar:diccionario` pasa de `tsx` a Bun.
 
 ## Cómo trabajar
 
