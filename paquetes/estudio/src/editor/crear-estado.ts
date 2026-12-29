@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { EditorState, type Extension } from '@codemirror/state';
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view';
-import { limpiarPegado } from '../logica/pegado';
+import { limpiarPegado, textoDeHtml } from '../logica/pegado';
 import { letraAnalizada, type Configuracion } from './estado';
 import { margenDeBarras } from './margen-de-barras';
 import { temaDelEditor } from './tema-del-editor';
@@ -22,6 +22,28 @@ function seguirPuntero(alSenalarLinea: AvisosDelEditor['alSenalarLinea']): Exten
   });
 }
 
+function contenidoDeHtml(html: string): string {
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent;
+}
+
+/**
+ * CodeMirror solo lee la versión de texto plano del portapapeles. Si no la hay,
+ * borraría la selección sin pegar nada.
+ */
+const pegarSinTextoPlano: Extension = EditorView.domEventHandlers({
+  paste({ clipboardData }, vista) {
+    if (clipboardData === null || clipboardData.getData('text/plain') !== '') return false;
+    const texto = limpiarPegado(textoDeHtml(clipboardData.getData('text/html'), contenidoDeHtml));
+    if (texto !== '') {
+      vista.dispatch(vista.state.replaceSelection(texto), {
+        userEvent: 'input.paste',
+        scrollIntoView: true,
+      });
+    }
+    return true;
+  },
+});
+
 export function crearEstadoDelEditor(
   letra: string,
   configuracion: Configuracion,
@@ -37,6 +59,7 @@ export function crearEstadoDelEditor(
       drawSelection(),
       EditorView.lineWrapping,
       EditorView.clipboardInputFilter.of(limpiarPegado),
+      pegarSinTextoPlano,
       EditorView.contentAttributes.of({
         'aria-label': 'Letra',
         autocapitalize: 'sentences',

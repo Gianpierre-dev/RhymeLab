@@ -7,6 +7,7 @@ export const temaDelEditor = EditorView.theme(
     '&.cm-focused': { outline: 'none' },
     '.cm-scroller': {
       fontFamily: 'var(--font-letra)',
+      wordSpacing: 'normal',
       fontSize: 'clamp(1rem, 0.9rem + 0.4vw, 1.1875rem)',
       lineHeight: '2',
     },
@@ -25,6 +26,8 @@ export const temaDelEditor = EditorView.theme(
     '.margen .cm-gutterElement': { padding: '0 0.75rem' },
     '.margen-fila': {
       display: 'flex',
+      // El conteo es más chico: comparte la línea base del número y del verso.
+      alignItems: 'baseline',
       justifyContent: 'space-between',
       gap: '1rem',
       fontVariantNumeric: 'tabular-nums',

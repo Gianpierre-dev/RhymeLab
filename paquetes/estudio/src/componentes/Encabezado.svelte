@@ -28,8 +28,9 @@
 
 <header class="flex flex-wrap items-center gap-2 border-b border-borde bg-panel px-3 py-2 sm:px-4">
   <img src="/logo.svg" alt="" width="28" height="28" />
-  <span class="font-semibold tracking-tight">RhymeLab</span>
-  <div class="mr-auto pl-2">
+  <!-- En pantallas angostas el estado va bajo el nombre, para que todo quepa en una fila. -->
+  <div class="mr-auto flex flex-col sm:flex-row sm:items-center sm:gap-4">
+    <span class="font-semibold tracking-tight">RhymeLab</span>
     <EstadoDelIngles {estudio} />
   </div>
   <button

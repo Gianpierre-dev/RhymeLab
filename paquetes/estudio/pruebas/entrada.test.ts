@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AJUSTES_INICIALES, opcionesDeAnalisis } from '../src/logica/ajustes';
 import { cargarDiccionario } from '../src/logica/diccionario';
 import { LETRA_DE_EJEMPLO } from '../src/logica/letra-de-ejemplo';
-import { limpiarPegado } from '../src/logica/pegado';
+import { limpiarPegado, textoDeHtml } from '../src/logica/pegado';
 import { cargarDiccionarioIngles, leerBytes, versosDe } from './ayudas';
 
 describe('ajustes de análisis', () => {
@@ -36,6 +36,23 @@ describe('pegado', () => {
   it('no toca tildes, emojis compuestos ni líneas vacías', () => {
     const texto = 'canción ñ 👩‍🎤\n\n  «fin»';
     expect(limpiarPegado(texto)).toBe(texto);
+  });
+});
+
+describe('pegado sin versión de texto plano', () => {
+  // En el navegador lo hace DOMParser.
+  const quitarEtiquetas = (html: string) => html.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&');
+
+  it('convierte el HTML en una línea por bloque o salto', () => {
+    const html = `<h1 style="color:red">Verso <b>uno</b></h1>
+      <p>Verso
+        dos<br>y tres</p><div>Rock &amp; rap</div>`;
+    expect(textoDeHtml(html, quitarEtiquetas)).toBe('Verso uno\nVerso dos\ny tres\nRock & rap');
+  });
+
+  it('sin contenido no deja nada que pegar', () => {
+    expect(textoDeHtml('', quitarEtiquetas)).toBe('');
+    expect(textoDeHtml('<p> </p>\n<img src="foto.png">', quitarEtiquetas)).toBe('');
   });
 });
 

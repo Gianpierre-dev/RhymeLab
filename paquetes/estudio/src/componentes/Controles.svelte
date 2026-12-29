@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Estudio } from '../estudio.svelte';
   import type { Ajustes } from '../logica/ajustes';
-  import type { Vista } from '../logica/vista';
+  import { MINIMOS_DE_INTERNAS, type Vista } from '../logica/vista';
   import Segmentado from './Segmentado.svelte';
 
   interface Props {
@@ -17,11 +17,11 @@
     { valor: 'todas', texto: 'Todas' },
     { valor: 'multisilabicas', texto: 'Solo multisilábicas' },
   ] as const;
-  const MINIMOS = [
-    { valor: '2', texto: '2', minimo: 2 },
-    { valor: '3', texto: '3', minimo: 3 },
-    { valor: '4', texto: '4', minimo: 4 },
-  ] as const;
+  const MINIMOS = MINIMOS_DE_INTERNAS.map((minimo) => ({
+    valor: `${minimo}`,
+    texto: minimo === 1 ? '1 (todas)' : `${minimo}`,
+    minimo,
+  }));
   const PERFILES_FONETICOS = [
     { valor: 'latino', texto: 'Latino' },
     { valor: 'castellano', texto: 'Castellano' },

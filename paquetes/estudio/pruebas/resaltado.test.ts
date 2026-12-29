@@ -2,7 +2,13 @@ import type { VersoAnalizado } from '@rhymelab/motor';
 import { describe, expect, it } from 'vitest';
 import { aspectoDeGrupo, COLORES_DE_GRUPO } from '../src/logica/colores';
 import { construirMarcas } from '../src/logica/marcas';
-import { largoDelNucleo, tramosVisibles, VISTA_INICIAL, type Vista } from '../src/logica/vista';
+import {
+  largoDelNucleo,
+  MINIMOS_DE_INTERNAS,
+  tramosVisibles,
+  VISTA_INICIAL,
+  type Vista,
+} from '../src/logica/vista';
 import { analisisDe, cortar, rangoDe, versosDe } from './ayudas';
 
 describe('aspecto de un grupo', () => {
@@ -76,6 +82,24 @@ describe('filtros', () => {
     expect(tres).not.toContain('casa');
     expect(tres).toEqual(dos.filter((t) => t !== 'casa' && t !== 'masa'));
     expect(tres).toHaveLength(2);
+  });
+
+  it('el largo mínimo va de 1 a 4 y arranca en 2', () => {
+    expect(MINIMOS_DE_INTERNAS).toEqual([1, 2, 3, 4]);
+    expect(VISTA_INICIAL.minimoInternas).toBe(2);
+  });
+
+  it('con mínimo 1 se ven también las internas de 1 sílaba', () => {
+    const letra = 'mi amor se fue\ntu dolor llegó';
+    const analizados = versosDe(letra);
+    const [todas] = MINIMOS_DE_INTERNAS;
+    const conUna = visibles(letra, analizados, { minimoInternas: todas });
+    const ocultas = conUna.filter(
+      (tramo) => !visibles(letra, analizados, { minimoInternas: 2 }).includes(tramo),
+    );
+    expect(ocultas).toHaveLength(2);
+    expect(ocultas.every((tramo) => tramo.endsWith('or'))).toBe(true);
+    expect(conUna).toHaveLength(analizados.flatMap(({ tramos }) => tramos).length);
   });
 
   it('el largo mínimo no oculta lo que el usuario marcó a mano', () => {

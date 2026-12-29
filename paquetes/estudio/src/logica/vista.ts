@@ -1,10 +1,13 @@
 import type { Silaba, TramoRima, VersoAnalizado } from '@rhymelab/motor';
 
+/** Largos mínimos que se pueden elegir. Con 1 se ven todas las internas. */
+export const MINIMOS_DE_INTERNAS = [1, 2, 3, 4] as const;
+
 /** Qué rimas se muestran. No cambia el análisis. */
 export interface Vista {
   readonly filtro: 'todas' | 'multisilabicas';
   /** Sílabas de núcleo que necesita una rima interna para mostrarse. */
-  readonly minimoInternas: 2 | 3 | 4;
+  readonly minimoInternas: (typeof MINIMOS_DE_INTERNAS)[number];
 }
 
 export const VISTA_INICIAL: Vista = { filtro: 'todas', minimoInternas: 2 };

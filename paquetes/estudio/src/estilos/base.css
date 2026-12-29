@@ -10,6 +10,12 @@
     background: var(--color-fondo);
     color: var(--color-texto);
     font-family: var(--font-interfaz);
+    /* El espacio de Spline Sans es muy angosto: «Barra 1» se lee «Barra1». */
+    word-spacing: 0.1em;
+  }
+
+  button {
+    word-spacing: inherit;
   }
 
   button:not(:disabled) {
