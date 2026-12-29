@@ -15,9 +15,14 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 3, rima.** `analizarLetra` y `crearAnalizador` en el motor: rimas finales e internas sin límite de sílabas, tolerancia estricta o flexible, alcance configurable, rimas manuales y acentos forzados. 620 tests en verde. Estrofa de 16 versos en 1 ms y letra de 96 versos en 8 ms. Detalle en `odd/tasks/rima.md`.
 
+- **Fase 4, editor de barras.** Aplicación `paquetes/estudio` (Svelte 5, CodeMirror 6, Tailwind 4, Bits UI): margen con barra y conteo, resaltado por grupo de rima, filtros, panel de palabra, rimas manuales y carga del diccionario en segundo plano. Verificado en navegador a 1440 y 390 px. JavaScript inicial 131,7 KB con Brotli; carga del diccionario 9,6 ms. Detalle en `odd/tasks/editor-de-barras.md`.
+
+## En curso
+
+- **Fase 5, reproductor de beats.** Hecho el paquete puro `paquetes/ritmo` (rejilla, loop, tap tempo, detección de BPM, planificador). Falta el reproductor en la aplicación. Tareas en `odd/tasks/reproductor-de-beats.md`.
+
 ## Pendiente
 
-- Fase 4: editor de barras. Es la siguiente. Hay que decidir ahí la densidad del resaltado: hoy se pinta más de la mitad de las sílabas.
 - Fase 5: reproductor de beats.
 - Fase 6: entrenador de freestyle y copia local.
 - Fase 7: grabación.
