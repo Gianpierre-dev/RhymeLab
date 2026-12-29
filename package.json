@@ -5,12 +5,14 @@
   "packageManager": "pnpm@10.30.3",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p paquetes/motor",
-    "lint": "eslint ."
+    "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/datos",
+    "lint": "eslint .",
+    "generar:diccionario": "tsx paquetes/datos/src/generar.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "tsx": "^4.23.18",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"

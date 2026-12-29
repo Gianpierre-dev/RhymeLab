@@ -1,0 +1,12 @@
+{
+  "name": "@rhymelab/datos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@rhymelab/motor": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5"
+  }
+}
