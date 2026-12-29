@@ -1,0 +1,31 @@
+{
+  "name": "@rhymelab/estudio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p pruebas"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/spline-sans": "^6.0.1",
+    "@fontsource-variable/spline-sans-mono": "^6.0.1",
+    "@rhymelab/datos": "workspace:*",
+    "@rhymelab/motor": "workspace:*",
+    "bits-ui": "^2.24.4",
+    "svelte": "^5.63.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
+  }
+}

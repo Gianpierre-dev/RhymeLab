@@ -1,0 +1,35 @@
+/*
+ * Tokens del tema. La interfaz es neutra a propósito: en pantalla, el color
+ * pertenece a las rimas. `pruebas/tema.test.ts` comprueba los contrastes.
+ */
+@theme static {
+  --color-fondo: #0b0e13;
+  --color-panel: #11151c;
+  --color-realce: #1a202a;
+  --color-borde: #2a3340;
+  --color-control: #6b7a8f;
+  --color-texto: #e6ebf2;
+  --color-tenue: #97a4b6;
+  --color-activo: #dbe4ef;
+  --color-sobre-activo: #0b0e13;
+  --color-seleccion: #1c2a3e;
+  --color-aviso: #ff9d8f;
+
+  --color-grupo-1: #ffb224;
+  --color-grupo-2: #45bdff;
+  --color-grupo-3: #ff85ab;
+  --color-grupo-4: #55dd7e;
+  --color-grupo-5: #b79aff;
+  --color-grupo-6: #ff8f4d;
+  --color-grupo-7: #2ee0cf;
+  --color-grupo-8: #f58cf5;
+  --color-grupo-9: #d3e34f;
+  --color-grupo-10: #8aa5ff;
+  --color-grupo-11: #e6cda8;
+  --color-grupo-12: #ff7a6e;
+
+  --opacidad-rima: 14%;
+
+  --font-interfaz: 'Spline Sans Variable', system-ui, sans-serif;
+  --font-letra: 'Spline Sans Mono Variable', ui-monospace, monospace;
+}

@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import './tema.css';
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-interfaz);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-activo);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .boton {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--color-control);
+    border-radius: 0.25rem;
+    padding: 0 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+
+    &:hover:not(:disabled) {
+      background: var(--color-realce);
+    }
+
+    &:disabled {
+      border-color: var(--color-borde);
+      color: var(--color-tenue);
+      cursor: not-allowed;
+    }
+  }
+
+  .boton-principal:not(:disabled) {
+    border-color: var(--color-activo);
+    background: var(--color-activo);
+    color: var(--color-sobre-activo);
+
+    &:hover {
+      background: var(--color-texto);
+    }
+  }
+
+  .campo {
+    width: 100%;
+    border: 1px solid var(--color-control);
+    border-radius: 0.25rem;
+    background: var(--color-fondo);
+    padding: 0.5rem 0.75rem;
+    font-family: var(--font-letra);
+    font-size: 1rem;
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-aviso);
+    }
+  }
+}
+
+/* Resaltado de rimas. El trazo distingue las aproximadas; el peso, las manuales. */
+.rima {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-rima) var(--opacidad-rima), transparent);
+  color: var(--color-rima);
+  text-decoration: underline solid 2px;
+  text-underline-offset: 0.3em;
+}
+
+.rima-linea-ambas {
+  text-decoration-line: underline overline;
+}
+
+.rima-linea-arriba {
+  text-decoration-line: overline;
+}
+
+.rima-aproximada {
+  text-decoration-style: dashed;
+}
+
+.rima-manual {
+  font-weight: 700;
+}
+
+.fragmento-apartado {
+  outline: 1px dashed var(--color-texto);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="RhymeLab">
+  <!-- Tres barras de una letra: la primera y la última terminan igual. -->
+  <rect width="32" height="32" rx="7" fill="#1a202a" />
+  <path fill="#e6ebf2" d="M6 7h9v4H6zM6 14h5v4H6zM6 21h9v4H6z" />
+  <path fill="#ffb224" d="M17 7h9v4h-9zM17 21h9v4h-9z" />
+  <path fill="#45bdff" d="M13 14h9v4h-9z" />
+</svg>

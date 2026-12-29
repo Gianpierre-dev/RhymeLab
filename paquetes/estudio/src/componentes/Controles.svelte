@@ -1,0 +1,90 @@
+<script lang="ts">
+  import type { Estudio } from '../estudio.svelte';
+  import type { Ajustes } from '../logica/ajustes';
+  import type { Vista } from '../logica/vista';
+  import Segmentado from './Segmentado.svelte';
+
+  interface Props {
+    estudio: Estudio;
+    id: string;
+    /** Solo importa en pantallas angostas; en las anchas siempre están a la vista. */
+    abierto: boolean;
+  }
+
+  const { estudio, id, abierto }: Props = $props();
+
+  const FILTROS = [
+    { valor: 'todas', texto: 'Todas' },
+    { valor: 'multisilabicas', texto: 'Solo multisilábicas' },
+  ] as const;
+  const MINIMOS = [
+    { valor: '2', texto: '2', minimo: 2 },
+    { valor: '3', texto: '3', minimo: 3 },
+    { valor: '4', texto: '4', minimo: 4 },
+  ] as const;
+  const PERFILES_FONETICOS = [
+    { valor: 'latino', texto: 'Latino' },
+    { valor: 'castellano', texto: 'Castellano' },
+    { valor: 'caribeno', texto: 'Caribeño' },
+  ] as const;
+  const TOLERANCIAS = [
+    { valor: 'estricta', texto: 'Estricta' },
+    { valor: 'flexible', texto: 'Flexible' },
+  ] as const;
+  const ALCANCES = [
+    { valor: '2', texto: '2' },
+    { valor: '4', texto: '4' },
+    { valor: '8', texto: '8' },
+    { valor: '16', texto: '16' },
+    { valor: 'todo', texto: 'Todo' },
+  ] as const;
+
+  function ajustar(cambios: Partial<Ajustes>) {
+    estudio.ajustes = { ...estudio.ajustes, ...cambios };
+  }
+
+  function elegirMinimo(valor: string) {
+    const opcion = MINIMOS.find((candidata) => candidata.valor === valor);
+    if (opcion !== undefined) estudio.vista = { ...estudio.vista, minimoInternas: opcion.minimo };
+  }
+</script>
+
+<section
+  {id}
+  aria-label="Ajustes"
+  class={[
+    'max-h-[55dvh] flex-wrap gap-x-6 gap-y-3 overflow-y-auto border-b border-borde bg-panel px-4 py-3 lg:flex lg:max-h-none',
+    abierto ? 'flex' : 'hidden',
+  ]}
+>
+  <Segmentado
+    etiqueta="Rimas a la vista"
+    opciones={FILTROS}
+    valor={estudio.vista.filtro}
+    alElegir={(filtro: Vista['filtro']) => (estudio.vista = { ...estudio.vista, filtro })}
+  />
+  <Segmentado
+    etiqueta="Mínimo de sílabas en internas"
+    opciones={MINIMOS}
+    valor={`${estudio.vista.minimoInternas}`}
+    alElegir={elegirMinimo}
+  />
+  <Segmentado
+    etiqueta="Perfil fonético"
+    opciones={PERFILES_FONETICOS}
+    valor={estudio.ajustes.perfil}
+    alElegir={(perfil: Ajustes['perfil']) => ajustar({ perfil })}
+  />
+  <Segmentado
+    etiqueta="Tolerancia"
+    opciones={TOLERANCIAS}
+    valor={estudio.ajustes.tolerancia}
+    alElegir={(tolerancia: Ajustes['tolerancia']) => ajustar({ tolerancia })}
+  />
+  <Segmentado
+    etiqueta="Alcance en versos"
+    opciones={ALCANCES}
+    valor={estudio.ajustes.alcance}
+    alElegir={(alcance: Ajustes['alcance']) => ajustar({ alcance })}
+  />
+</section>
