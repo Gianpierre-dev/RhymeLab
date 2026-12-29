@@ -82,7 +82,11 @@ function agruparVocales(segmentos: readonly Segmento[]): number[][] {
   return grupos;
 }
 
-function esGrupoInseparable(primera: Segmento | undefined, segunda: Segmento | undefined): boolean {
+/** Indica si dos consonantes abren sílaba juntas (`bl`, `tr`). */
+export function esGrupoInseparable(
+  primera: Segmento | undefined,
+  segunda: Segmento | undefined,
+): boolean {
   if (primera === undefined || segunda === undefined) return false;
   if (primera.esVocal || segunda.esVocal) return false;
   if (segunda.fonema !== 'l' && segunda.fonema !== 'r') return false;
