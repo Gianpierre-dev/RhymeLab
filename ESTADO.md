@@ -13,10 +13,11 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 2, inglés, siglas, números y diccionario del usuario.** Paquete `paquetes/datos` que genera el diccionario de inglés adaptado a partir de CMUdict (123.983 palabras, 687 KB con brotli) y lectura en el motor según el orden de la especificación 2.3. 434 tests en verde. Detalle y mediciones en `odd/tasks/ingles-siglas-numeros.md`.
 
+- **Fase 3, rima.** `analizarLetra` y `crearAnalizador` en el motor: rimas finales e internas sin límite de sílabas, tolerancia estricta o flexible, alcance configurable, rimas manuales y acentos forzados. 620 tests en verde. Estrofa de 16 versos en 1 ms y letra de 96 versos en 8 ms. Detalle en `odd/tasks/rima.md`.
+
 ## Pendiente
 
-- Fase 3: rima. Es la siguiente.
-- Fase 4: editor de barras.
+- Fase 4: editor de barras. Es la siguiente. Hay que decidir ahí la densidad del resaltado: hoy se pinta más de la mitad de las sílabas.
 - Fase 5: reproductor de beats.
 - Fase 6: entrenador de freestyle y copia local.
 - Fase 7: grabación.

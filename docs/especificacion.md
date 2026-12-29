@@ -173,8 +173,13 @@ En este orden; gana la primera que aplique:
 
 - **Esqueleto vocálico**: la vocal núcleo de cada sílaba (en un diptongo, la abierta; en `iu/ui`, la segunda). *siempre* → `e-e`.
 - **Tramo**: sílabas gramaticales consecutivas dentro de un mismo verso, sin límite de longitud: puede abarcar el verso entero. Puede cruzar palabras; nunca cruza versos. Las sinalefas no fusionan sílabas dentro de un tramo.
-- **Rima final**: el tramo desde la última sílaba tónica del verso hasta su final. Es el único que puede medir 1 sílaba.
-- **Rima interna**: tramos de 2 sílabas o más en cualquier posición.
+- **Rima final**: el tramo desde la última sílaba tónica del verso hasta su final.
+- **Rima interna**: tramo en cualquier otra posición.
+- **Dónde empieza y termina un tramo**: una rima se busca desde una sílaba tónica hasta el final de su palabra, y de ahí se extiende. Todo tramo detectado termina en la última sílaba de una palabra que tiene al menos una sílaba tónica dentro del tramo; el inicio puede caer en mitad de una palabra (*maginando todo*).
+- **Núcleo**: la parte del tramo que va desde su primera sílaba tónica hasta su final. Las átonas que la extensión suma a la izquierda se resaltan, pero no cuentan para el largo mínimo.
+- **Largo mínimo**:
+  - Dos tramos finales: el núcleo puede medir 1 sílaba, asonante o consonante.
+  - Cualquier otro par: el núcleo mide 2 sílabas o más. Puede medir 1 sílaba solo si la rima es consonante y la parte que rima incluye al menos una consonante común (*amor* / *dolor* sí; *no* / *yo* no).
 
 ### 3.2 Cuándo riman dos tramos
 
@@ -193,14 +198,17 @@ En ambas:
 
 - Tipo `consonante` si coinciden todos los fonemas desde la primera vocal tónica del tramo hasta su final; `asonante` en caso contrario. Con tolerancia `flexible`, la `s` y la `n` finales se ignoran en esta comparación.
 - Cada tramo indica si su coincidencia fue `exacta` o `aproximada`.
-- Dos tramos formados por las mismas palabras no riman.
+- Repetir la misma palabra no es rima: dos tramos riman solo si al menos una posición tónica alineada pertenece a palabras distintas. *de la casa* / *que la casa* no riman; *caminando solo* / *imaginando solo* y *sentimiento* / *pensamiento* sí.
+- En tolerancia `flexible`, la sílaba átona distinta no puede estar dentro de la palabra de la que parte la rima (*cántaro* / *sábelo* no riman).
 
 ### 3.3 Extensión, alcance y solapamientos
 
 - **Rima máxima:** un par de tramos se reporta con su mayor longitud posible; no se reporta si puede extenderse una sílaba más hacia cualquiera de los dos lados y seguir rimando.
 - **Alcance:** `alcanceVersos` admite un número o `todo` (4 por defecto). Se mide en versos, sin contar líneas vacías; las estrofas no lo cortan.
-- A más de 4 versos de distancia, dos tramos solo riman si miden 3 sílabas o más, o si ambos son rima final.
-- Una sílaba pertenece como máximo a un tramo. Gana el más largo; en empate, la coincidencia exacta sobre la aproximada; después, el que termina más cerca del final del verso.
+- A más de 4 versos de distancia, dos tramos solo riman si su núcleo mide 3 sílabas o más, o si ambos son rima final.
+- Una sílaba pertenece como máximo a un tramo. Gana el más largo; en empate, la coincidencia exacta sobre la aproximada; después, el que termina más cerca del final del verso. Un par que pierde un solapamiento conserva la parte libre si todavía rima.
+- Un grupo puede tener tramos de distinto largo: si un tramo aceptado contiene, terminando en la misma sílaba, la parte que rima con un tercero, ese tercero entra al mismo grupo.
+- `analizarLetra` devuelve un verso por cada línea del texto, incluidas las vacías; `indice` es el número de línea desde 0 e `idGrupo` empieza en 1.
 - La relación "rima con" es transitiva. Cada grupo recibe un `idGrupo` por orden de primera aparición, de modo que el mismo texto con las mismas opciones produce siempre los mismos identificadores.
 - La búsqueda usa un índice por clave de tramo y extensión; no se comparan todos los pares de tramos.
 
