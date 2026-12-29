@@ -8,14 +8,22 @@ export type {
   PalabraPronunciada,
   SilabaPronunciada,
 } from './diccionarios';
+export { analizarLetra, crearAnalizador } from './letra';
+export type { AnalizadorDeLetras, OpcionesAnalisis } from './letra';
 export { PERFILES } from './perfiles';
 export { analizarVerso } from './verso';
 export type { OpcionesVerso } from './verso';
 export type {
+  AcentoForzado,
+  AnalisisLetra,
   Lectura,
   PalabraAnalizada,
   PerfilFonetico,
+  Rango,
   Silaba,
+  Tolerancia,
+  TramoRima,
+  VersoAnalizado,
   VersoMetrico,
   Vocal,
 } from './tipos';

@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.30.3",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/datos",
+    "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/motor/pruebas && tsc --noEmit -p paquetes/datos",
     "lint": "eslint .",
     "generar:diccionario": "tsx paquetes/datos/src/generar.ts"
   },

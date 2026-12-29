@@ -37,7 +37,11 @@ importers:
         specifier: ^24.19.5
         version: 24.19.5
 
-  paquetes/motor: {}
+  paquetes/motor:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
 
 packages:
 

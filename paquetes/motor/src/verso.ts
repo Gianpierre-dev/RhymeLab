@@ -4,7 +4,14 @@ import { dividirEnFichas, type Ficha } from './fichas';
 import { leerFichas, type FichaLeida, type PalabraLeida } from './lectura';
 import { descomponerEnUnidades } from './letras';
 import { PERFILES } from './perfiles';
-import type { Lectura, PalabraAnalizada, PerfilFonetico, Silaba, VersoMetrico } from './tipos';
+import type {
+  AcentoForzado,
+  Lectura,
+  PalabraAnalizada,
+  PerfilFonetico,
+  Silaba,
+  VersoMetrico,
+} from './tipos';
 
 export interface OpcionesVerso {
   /** Por defecto, `PERFILES.latino`. */
@@ -13,6 +20,23 @@ export interface OpcionesVerso {
   readonly diccionarioIngles?: DiccionarioPronunciacion | undefined;
   /** Lecturas elegidas por el usuario; ganan sobre todo lo demás. */
   readonly diccionarioUsuario?: DiccionarioPronunciacion | undefined;
+  /** Acentos elegidos por el usuario; ganan sobre cualquier regla. */
+  readonly acentosForzados?: readonly AcentoForzado[] | undefined;
+}
+
+/** A qué palabra pertenece una sílaba y qué lugar ocupa en ella. */
+export interface OrigenDeSilaba {
+  readonly forma: string;
+  readonly posicion: number;
+  /** Cuántas sílabas de la palabra vienen después. */
+  readonly restantes: number;
+}
+
+/** Un verso analizado, con el origen de cada una de sus sílabas. */
+export interface VersoConOrigenes {
+  readonly metrico: VersoMetrico;
+  /** En el mismo orden que `metrico.silabas`. */
+  readonly origenes: readonly OrigenDeSilaba[];
 }
 
 interface PalabraDelVerso extends PalabraLeida {
@@ -36,6 +60,22 @@ function aplicarAtonas(palabras: readonly PalabraDelVerso[]): void {
       palabra.tonicas = [];
     }
   });
+}
+
+/**
+ * Aplica un acento forzado a las palabras con las que se lee una ficha. Las de un
+ * número cuentan sus sílabas seguidas, como si fueran una sola palabra.
+ */
+function forzarAcento(palabras: readonly PalabraDelVerso[], tonica: number | null): void {
+  const total = palabras.reduce((suma, { silabas }) => suma + silabas.length, 0);
+  if (tonica !== null && (tonica < 0 || tonica >= total)) return;
+
+  let previas = 0;
+  for (const palabra of palabras) {
+    const propia = tonica === null ? -1 : tonica - previas;
+    palabra.tonicas = propia >= 0 && propia < palabra.silabas.length ? [propia] : [];
+    previas += palabra.silabas.length;
+  }
 }
 
 function hayUnion(texto: string, primera: PalabraDelVerso, segunda: PalabraDelVerso): boolean {
@@ -107,12 +147,17 @@ function construirPalabra(
   return { inicio: ficha.inicio, fin: ficha.fin, silabas };
 }
 
-/**
- * Analiza un verso: sílabas con su posición en el texto, fonemas, acento y
- * conteo gramatical y métrico. No modifica ni normaliza el texto recibido.
- */
-export function analizarVerso(texto: string, opciones: OpcionesVerso = {}): VersoMetrico {
-  const { perfil = PERFILES.latino, diccionarioIngles, diccionarioUsuario } = opciones;
+/** Análisis completo de un verso, con el origen de cada sílaba. */
+export function analizarVersoConOrigenes(
+  texto: string,
+  opciones: OpcionesVerso = {},
+): VersoConOrigenes {
+  const {
+    perfil = PERFILES.latino,
+    diccionarioIngles,
+    diccionarioUsuario,
+    acentosForzados = [],
+  } = opciones;
   const fichas = dividirEnFichas(texto, diccionarioIngles);
   const grupos = leerFichas(fichas, { perfil, diccionarioIngles, diccionarioUsuario }).map(
     (leida) => ({ ficha: leida.ficha, propias: palabrasDe(leida) }),
@@ -120,6 +165,10 @@ export function analizarVerso(texto: string, opciones: OpcionesVerso = {}): Vers
   const todas = grupos.flatMap(({ propias }) => propias);
 
   aplicarAtonas(todas);
+  for (const { inicio, fin, tonica } of acentosForzados) {
+    const grupo = grupos.find(({ ficha }) => ficha.inicio === inicio && ficha.fin === fin);
+    if (grupo !== undefined) forzarAcento(grupo.propias, tonica);
+  }
   const uniones = detectarSinalefas(texto, todas);
 
   const palabras = grupos
@@ -128,9 +177,26 @@ export function analizarVerso(texto: string, opciones: OpcionesVerso = {}): Vers
   const silabas = palabras.flatMap((palabra) => palabra.silabas);
 
   return {
-    palabras,
-    silabas,
-    silabasGramaticales: silabas.length,
-    silabasMetricas: silabas.length - uniones.size,
+    metrico: {
+      palabras,
+      silabas,
+      silabasGramaticales: silabas.length,
+      silabasMetricas: silabas.length - uniones.size,
+    },
+    origenes: todas.flatMap(({ forma, silabas: propias }) =>
+      propias.map((_, posicion) => ({
+        forma,
+        posicion,
+        restantes: propias.length - 1 - posicion,
+      })),
+    ),
   };
+}
+
+/**
+ * Analiza un verso: sílabas con su posición en el texto, fonemas, acento y
+ * conteo gramatical y métrico. No modifica ni normaliza el texto recibido.
+ */
+export function analizarVerso(texto: string, opciones: OpcionesVerso = {}): VersoMetrico {
+  return analizarVersoConOrigenes(texto, opciones).metrico;
 }

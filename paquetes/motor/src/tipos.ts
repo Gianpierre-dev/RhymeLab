@@ -12,6 +12,24 @@ export interface PerfilFonetico {
   readonly adoComoAo: boolean;
 }
 
+/** Cuánto pueden diferir dos tramos para que se acepten como rima. */
+export type Tolerancia = 'estricta' | 'flexible';
+
+/** Rango `[inicio, fin)` en unidades UTF-16 sobre el texto recibido. */
+export interface Rango {
+  readonly inicio: number;
+  readonly fin: number;
+}
+
+/**
+ * Acento elegido por el usuario para una palabra. Su rango es el de la palabra
+ * completa; si no coincide con ninguna, o la sílaba no existe, se ignora.
+ */
+export interface AcentoForzado extends Rango {
+  /** Índice de la sílaba tónica dentro de la palabra, o `null` si no tiene. */
+  readonly tonica: number | null;
+}
+
 export interface Silaba {
   /** Offset inicial en unidades UTF-16 sobre el texto recibido. */
   inicio: number;
@@ -38,4 +56,37 @@ export interface VersoMetrico {
   silabas: Silaba[];
   silabasGramaticales: number;
   silabasMetricas: number;
+}
+
+/** Sílabas consecutivas de un verso que riman con las de otro lugar de la letra. */
+export interface TramoRima {
+  /** Compartido por los tramos que riman; desde 1, por orden de aparición. */
+  idGrupo: number;
+  tipo: 'consonante' | 'asonante';
+  coincidencia: 'exacta' | 'aproximada';
+  origen: 'detectada' | 'manual';
+  cantidadSilabas: number;
+  /** Llega al final del verso e incluye su última tónica. */
+  esFinal: boolean;
+  /** Vocal núcleo de cada sílaba: `e-e-a-i`. */
+  esqueleto: string;
+  inicio: number;
+  fin: number;
+}
+
+/** Una línea de la letra, también si está vacía. */
+export interface VersoAnalizado {
+  /** Número de línea, desde 0. */
+  indice: number;
+  inicio: number;
+  fin: number;
+  silabasGramaticales: number;
+  silabasMetricas: number;
+  silabas: Silaba[];
+  /** En orden y sin sílabas en común. */
+  tramos: TramoRima[];
+}
+
+export interface AnalisisLetra {
+  versos: VersoAnalizado[];
 }

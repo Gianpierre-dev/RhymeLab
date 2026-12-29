@@ -1,9 +1,11 @@
 import {
+  analizarLetra,
   analizarVerso,
   crearDiccionarioEnMemoria,
   nucleoDeFonemas,
   PERFILES,
   type ClaseDePalabra,
+  type OpcionesAnalisis,
   type OpcionesVerso,
   type PalabraPronunciada,
   type PerfilFonetico,
@@ -52,6 +54,28 @@ export function metricaDe(texto: string, perfil: PerfilFonetico = PERFILES.latin
 export function metricaCon(texto: string, opciones: OpcionesVerso): string {
   const verso = analizarVerso(texto, opciones);
   return `${verso.silabasGramaticales}/${verso.silabasMetricas}`;
+}
+
+/**
+ * Todos los datos de cada tramo de rima, en orden:
+ * `línea:grupo «fragmento» esqueleto sílabas tipo coincidencia`, más `final` y
+ * `manual` cuando corresponde.
+ */
+export function tramosDe(texto: string, opciones: OpcionesAnalisis = {}): string[] {
+  return analizarLetra(texto, opciones).versos.flatMap(({ indice, tramos }) =>
+    tramos.map((tramo) =>
+      [
+        `${indice}:${tramo.idGrupo}`,
+        `«${texto.slice(tramo.inicio, tramo.fin)}»`,
+        tramo.esqueleto,
+        tramo.cantidadSilabas,
+        tramo.tipo,
+        tramo.coincidencia,
+        ...(tramo.esFinal ? ['final'] : []),
+        ...(tramo.origen === 'manual' ? ['manual'] : []),
+      ].join(' '),
+    ),
+  );
 }
 
 /**
