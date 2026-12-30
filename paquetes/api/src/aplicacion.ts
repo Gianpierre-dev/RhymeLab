@@ -1,0 +1,57 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
+import { crearAutenticacion } from './autenticacion/better-auth';
+import { crearRutasDeAcceso } from './autenticacion/rutas';
+import { exigirSesion } from './autenticacion/sesion';
+import type { BaseDeDatos } from './bd/conexion';
+import type { ConfiguracionDeApp } from './configuracion';
+import { crearRutasDeArchivos } from './http/archivos';
+import type { EntornoDeApp } from './http/entorno';
+import { ErrorDeApi } from './http/errores';
+import { exigirOrigen } from './http/origen';
+import { registrarFallo } from './http/registro-de-fallos';
+import { crearRutasDeSincronizacion } from './sincronizacion/rutas';
+
+export interface Dependencias {
+  readonly bd: BaseDeDatos;
+  readonly reloj: () => Date;
+  readonly configuracion: ConfiguracionDeApp;
+}
+
+function crearApi(dependencias: Dependencias) {
+  const { bd, configuracion } = dependencias;
+  const { origenApp } = configuracion;
+  const autenticacion = crearAutenticacion(bd, configuracion);
+
+  const api = new Hono<EntornoDeApp>();
+  api.use(async (c, next) => {
+    await next();
+    c.header('cache-control', 'no-store');
+  });
+  api.use(cors({ origin: [origenApp], credentials: true }));
+  api.use(exigirOrigen(origenApp));
+  api.use(exigirSesion(bd, autenticacion));
+  api.route('/', crearRutasDeAcceso(dependencias, autenticacion));
+  api.route('/sincronizacion', crearRutasDeSincronizacion(dependencias.reloj));
+  // Cierra el prefijo: una ruta que no existe no debe acabar en los archivos de la app.
+  api.all('/*', (c) => c.notFound());
+  return api;
+}
+
+export function crearAplicacion(dependencias: Dependencias) {
+  const { directorioApp } = dependencias.configuracion;
+  const app = new Hono<EntornoDeApp>();
+
+  app.use(secureHeaders());
+  app.onError((error, c) => {
+    if (error instanceof ErrorDeApi) return error.responder();
+    registrarFallo(error, `${c.req.method} ${c.req.path}`);
+    return new ErrorDeApi('error_interno').responder();
+  });
+  app.notFound(() => new ErrorDeApi('no_encontrado').responder());
+
+  app.route('/api', crearApi(dependencias));
+  if (directorioApp !== '') app.route('/', crearRutasDeArchivos(directorioApp));
+  return app;
+}

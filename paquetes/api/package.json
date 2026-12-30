@@ -1,0 +1,29 @@
+{
+  "name": "@rhymelab/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "dev": "bun --watch src/servidor.ts",
+    "dev:migrar": "bun src/migrar.ts",
+    "iniciar": "bun --no-env-file src/servidor.ts",
+    "migrar": "bun --no-env-file src/migrar.ts",
+    "generar:migraciones": "drizzle-kit generate",
+    "medir:memoria": "bun herramientas/medir-memoria.ts"
+  },
+  "dependencies": {
+    "@rhymelab/contratos": "workspace:*",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "postgres": "^4.4.0",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11"
+  }
+}

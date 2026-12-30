@@ -3,15 +3,21 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.30.3",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "bun"
+    ]
+  },
   "scripts": {
     "dev": "pnpm --filter @rhymelab/estudio dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/motor/pruebas && tsc --noEmit -p paquetes/datos && tsc --noEmit -p paquetes/ritmo && tsc --noEmit -p paquetes/ritmo/pruebas && pnpm --filter @rhymelab/estudio typecheck",
+    "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/motor/pruebas && tsc --noEmit -p paquetes/datos && tsc --noEmit -p paquetes/ritmo && tsc --noEmit -p paquetes/ritmo/pruebas && tsc --noEmit -p paquetes/contratos && pnpm --filter @rhymelab/api typecheck && pnpm --filter @rhymelab/estudio typecheck",
     "lint": "eslint .",
     "generar:diccionario": "tsx paquetes/datos/src/generar.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "bun": "^1.5.0",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "svelte": "^5.63.1",

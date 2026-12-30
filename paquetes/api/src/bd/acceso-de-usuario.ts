@@ -1,0 +1,112 @@
+import { eq, sql, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import type { BaseDeDatos } from './conexion';
+import { secuenciaCambios } from './esquema';
+
+/** Tabla cuyas filas pertenecen a un usuario. */
+export type TablaDeUsuario = PgTable & { readonly usuarioId: PgColumn };
+
+export type Fila<T extends TablaDeUsuario> = T['$inferSelect'];
+/** Una fila sin su dueño: lo pone siempre `AccesoDeUsuario`. */
+export type FilaNueva<T extends TablaDeUsuario> = Omit<T['$inferInsert'], 'usuarioId'>;
+
+interface OpcionesDeBusqueda {
+  readonly donde?: SQL;
+  readonly orden?: SQL;
+  readonly limite?: number;
+}
+
+/** Postgres admite 65 535 parámetros por sentencia. */
+const FILAS_POR_INSERCION = 1_000;
+
+/**
+ * Única puerta a los datos de los usuarios. Se construye con el usuario de la
+ * sesión y agrega su filtro a cada sentencia; quien la recibe no tiene acceso a
+ * la base de datos, así que no puede consultar sin él.
+ */
+export class AccesoDeUsuario {
+  readonly #bd: BaseDeDatos;
+  readonly #usuarioId: string;
+
+  constructor(bd: BaseDeDatos, usuarioId: string) {
+    this.#bd = bd;
+    this.#usuarioId = usuarioId;
+  }
+
+  transaccion<T>(tarea: (acceso: AccesoDeUsuario) => Promise<T>): Promise<T> {
+    return this.#bd.transaction((tx) => tarea(new AccesoDeUsuario(tx, this.#usuarioId)));
+  }
+
+  /** Varias lecturas que ven los datos en un mismo instante. */
+  lecturaCoherente<T>(tarea: (acceso: AccesoDeUsuario) => Promise<T>): Promise<T> {
+    return this.#bd.transaction((tx) => tarea(new AccesoDeUsuario(tx, this.#usuarioId)), {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  }
+
+  async buscar<T extends TablaDeUsuario>(
+    tabla: T,
+    { donde, orden, limite }: OpcionesDeBusqueda = {},
+  ): Promise<Fila<T>[]> {
+    let consulta = this.#bd
+      .select()
+      .from(tabla as PgTable)
+      .where(this.#propias(tabla, donde))
+      .$dynamic();
+    if (orden !== undefined) consulta = consulta.orderBy(orden);
+    if (limite !== undefined) consulta = consulta.limit(limite);
+    return await consulta;
+  }
+
+  async insertar<T extends TablaDeUsuario>(
+    tabla: T,
+    filas: readonly FilaNueva<T>[],
+  ): Promise<void> {
+    for (let i = 0; i < filas.length; i += FILAS_POR_INSERCION) {
+      const conDueno = filas
+        .slice(i, i + FILAS_POR_INSERCION)
+        .map((fila): T['$inferInsert'] => ({ ...fila, usuarioId: this.#usuarioId }));
+      await this.#bd.insert(tabla).values(conDueno);
+    }
+  }
+
+  async actualizar<T extends TablaDeUsuario>(
+    tabla: T,
+    valores: Partial<FilaNueva<T>>,
+    donde: SQL,
+  ): Promise<void> {
+    const conDueno = { ...valores, usuarioId: this.#usuarioId };
+    await this.#bd
+      .update(tabla)
+      .set(conDueno)
+      .where(this.#propias(tabla, donde));
+  }
+
+  async eliminar(tabla: TablaDeUsuario, donde: SQL): Promise<void> {
+    await this.#bd.delete(tabla).where(this.#propias(tabla, donde));
+  }
+
+  /**
+   * Siguiente número de la secuencia de cambios. Bloquea la secuencia hasta el
+   * final de la transacción: las escrituras de un usuario ocurren de a una.
+   */
+  async reservarCambio(): Promise<number> {
+    const [fila] = await this.#bd
+      .insert(secuenciaCambios)
+      .values({ usuarioId: this.#usuarioId, ultimo: 1 })
+      .onConflictDoUpdate({
+        target: secuenciaCambios.usuarioId,
+        set: { ultimo: sql`${secuenciaCambios.ultimo} + 1` },
+      })
+      .returning();
+    if (fila === undefined) throw new Error('No se pudo reservar el número de cambio');
+    return fila.ultimo;
+  }
+
+  /** Los paréntesis evitan que un `or` en la condición recibida anule el filtro. */
+  #propias(tabla: TablaDeUsuario, donde: SQL | undefined): SQL {
+    const delUsuario = eq(tabla.usuarioId, this.#usuarioId);
+    return donde === undefined ? delUsuario : sql`${delUsuario} and (${donde})`;
+  }
+}
