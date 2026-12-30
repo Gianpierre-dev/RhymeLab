@@ -59,6 +59,7 @@ Nada. Las 12 fases están en producción en https://rhymelab-production.up.railw
 - Los ecos de consonantes solo comparan fragmentos de una o dos palabras, y no detectan la aliteración clásica: una misma consonante repetida al inicio de varias palabras.
 - Los calcos se marcan por sílabas enteras, así que el trazo puede cubrir un sonido de más: en *enojos* frente a *ojos* se marca *nojos*. Tampoco distinguen una flexión de un juego: *mano* / *manos* cuenta como calco.
 - No se detectan la anáfora, la epífora ni el retruécano, y nada que dependa del significado (doble sentido, antítesis).
+- Un grupo de rima reúne tramos que terminan igual; cada tramo se reparte en ramas (`paquetes/motor/src/ramas-de-rima.ts`) y el editor pinta con otro color la parte que solo comparte con algunos del grupo: en *la mano* / *tras tanto* / *de barro* / *que guardo*, las colas van de un color y *de* / *que* de otro. Con tolerancia flexible, una rima que admite una átona distinta puede quedar en ramas separadas a partir de esa sílaba.
 
 ## Entorno
 

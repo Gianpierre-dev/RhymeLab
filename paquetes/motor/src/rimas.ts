@@ -1,7 +1,8 @@
 import { AsignadorDeTramos, type RangoDeSilabas, type TramoAsignado } from './asignacion-de-tramos';
 import { buscarRimas } from './busqueda-de-rimas';
 import { esTramoFinal, type VersoDeRima } from './comparacion-de-tramos';
-import type { Rango, Silaba, Tolerancia, TramoRima } from './tipos';
+import { repartirEnRamas, type ParteEnSilabas } from './ramas-de-rima';
+import type { ParteDeTramo, Rango, Silaba, Tolerancia, TramoRima } from './tipos';
 import type { OrigenDeSilaba } from './verso';
 
 export interface OpcionesDeRima {
@@ -41,11 +42,29 @@ export function silabasEnRango(verso: VersoDeRima, { inicio, fin }: Rango): Rang
   return { verso, inicio: primera, fin: limite };
 }
 
-function describirTramo(tramo: TramoAsignado, idGrupo: number): TramoRima {
+/** Pasa las partes a posiciones del texto. El espacio entre dos queda en la primera. */
+function ubicarPartes(tramo: TramoAsignado, partes: readonly ParteEnSilabas[]): ParteDeTramo[] {
+  const { silabas } = tramo.verso;
+  const finDelTramo = silabas[tramo.fin - 1]?.fin ?? 0;
+  return partes
+    .map(({ idRama, inicio, fin }) => ({
+      idRama,
+      inicio: silabas[inicio]?.inicio ?? 0,
+      fin: fin < tramo.fin ? (silabas[fin]?.inicio ?? finDelTramo) : finDelTramo,
+    }))
+    .filter((parte) => parte.inicio < parte.fin);
+}
+
+function describirTramo(
+  tramo: TramoAsignado,
+  idGrupo: number,
+  partes: readonly ParteEnSilabas[],
+): TramoRima {
   const { verso, inicio, fin } = tramo;
   const silabas = verso.silabas.slice(inicio, fin);
   return {
     idGrupo,
+    partes: ubicarPartes(tramo, partes),
     tipo: tramo.consonante ? 'consonante' : 'asonante',
     coincidencia: tramo.exacta ? 'exacta' : 'aproximada',
     origen: tramo.origen,
@@ -78,9 +97,12 @@ export function detectarTramos(
   const alcance = alcanceVersos === 'todo' ? Infinity : alcanceVersos;
   asignador.asignarDetectados(buscarRimas(versos, tolerancia, alcance));
 
-  for (const { tramo, idGrupo } of asignador.resultado()) {
+  const asignados = asignador.resultado();
+  const partes = repartirEnRamas(asignados, tolerancia);
+  asignados.forEach(({ tramo, idGrupo }, indice) => {
     const linea = conSilabas[tramo.verso.orden];
-    if (linea !== undefined) tramosPorLinea[linea]?.push(describirTramo(tramo, idGrupo));
-  }
+    if (linea === undefined) return;
+    tramosPorLinea[linea]?.push(describirTramo(tramo, idGrupo, partes[indice] ?? []));
+  });
   return tramosPorLinea;
 }

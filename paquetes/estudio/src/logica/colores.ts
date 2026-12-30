@@ -13,28 +13,28 @@ export interface AspectoDeGrupo {
 }
 
 interface Extension {
-  readonly idGrupo: number;
+  readonly idRama: number;
   readonly primero: number;
   ultimo: number;
 }
 
-/** Primer y último verso de cada grupo, en el orden en que aparecen. */
+/** Primer y último verso de cada rama, en el orden en que aparecen. */
 function extensiones(tramosPorVerso: readonly (readonly TramoRima[])[]): Extension[] {
-  const porGrupo = new Map<number, Extension>();
+  const porRama = new Map<number, Extension>();
   tramosPorVerso.forEach((tramos, verso) => {
-    for (const { idGrupo } of tramos) {
-      const extension = porGrupo.get(idGrupo);
-      if (extension === undefined) porGrupo.set(idGrupo, { idGrupo, primero: verso, ultimo: verso });
+    for (const { idRama } of tramos.flatMap(({ partes }) => partes)) {
+      const extension = porRama.get(idRama);
+      if (extension === undefined) porRama.set(idRama, { idRama, primero: verso, ultimo: verso });
       else extension.ultimo = verso;
     }
   });
-  return [...porGrupo.values()];
+  return [...porRama.values()];
 }
 
 /**
- * Aspecto de cada grupo de rima según dónde aparece. Cada grupo toma el color que lleva más
- * versos sin usarse, así dos grupos cercanos nunca comparten color mientras la paleta alcance.
- * Recibe los tramos de cada verso, en orden.
+ * Aspecto de cada rama de rima según dónde aparece; la rama principal de un grupo lleva el
+ * número del grupo. Cada una toma el color que lleva más versos sin usarse, así dos cercanas
+ * nunca comparten color mientras la paleta alcance. Recibe los tramos de cada verso, en orden.
  */
 export function aspectosDeGrupos(
   tramosPorVerso: readonly (readonly TramoRima[])[],
@@ -43,7 +43,7 @@ export function aspectosDeGrupos(
   // Por color, el último verso de cada grupo que lo usó.
   const usos = Array.from({ length: COLORES_DE_GRUPO }, (): number[] => []);
 
-  for (const { idGrupo, primero, ultimo } of extensiones(tramosPorVerso)) {
+  for (const { idRama, primero, ultimo } of extensiones(tramosPorVerso)) {
     let elegido = 0;
     let masAntiguo = Infinity;
     usos.forEach((finales, color) => {
@@ -56,7 +56,7 @@ export function aspectosDeGrupos(
     const finales = usos[elegido] ?? [];
     const simultaneos = finales.filter((final) => final >= primero).length;
     finales.push(ultimo);
-    aspectos.set(idGrupo, {
+    aspectos.set(idRama, {
       color: elegido + 1,
       linea: LINEAS[simultaneos % LINEAS.length] ?? 'abajo',
     });

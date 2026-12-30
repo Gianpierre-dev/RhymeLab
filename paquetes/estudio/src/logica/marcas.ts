@@ -72,13 +72,17 @@ export function aspectosDeLetra(
   return aspectosDeGrupos(tramosVisiblesDeLetra(versos, vista));
 }
 
-/** Marcas de toda la letra, en orden y sin solaparse, como los tramos del motor. */
+/**
+ * Marcas de toda la letra, en orden y sin solaparse. Hay una por cada parte de un tramo: lo
+ * que el tramo solo comparte con algunos de su grupo lleva el color de esa rama.
+ */
 export function construirMarcas({ versos }: AnalisisLetra, vista: Vista): MarcaDeRima[] {
   const visibles = tramosVisiblesDeLetra(versos, vista);
   const aspectos = aspectosDeGrupos(visibles);
-  return visibles.flat().flatMap((tramo) => {
-    const aspecto = aspectos.get(tramo.idGrupo);
-    if (aspecto === undefined) return [];
-    return [{ inicio: tramo.inicio, fin: tramo.fin, ...decoracionDe(tramo, aspecto) }];
-  });
+  return visibles.flat().flatMap((tramo) =>
+    tramo.partes.flatMap(({ idRama, inicio, fin }) => {
+      const aspecto = aspectos.get(idRama);
+      return aspecto === undefined ? [] : [{ inicio, fin, ...decoracionDe(tramo, aspecto) }];
+    }),
+  );
 }

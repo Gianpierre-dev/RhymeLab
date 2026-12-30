@@ -14,6 +14,7 @@ import { analisisDe, cortar, rangoDe, versosDe } from './ayudas';
 function tramoDe(idGrupo: number): TramoRima {
   return {
     idGrupo,
+    partes: [{ idRama: idGrupo, inicio: 0, fin: 1 }],
     tipo: 'consonante',
     coincidencia: 'exacta',
     origen: 'detectada',
@@ -199,6 +200,29 @@ describe('marcas del editor', () => {
     const texto = 'caminando solo\nimaginando todo';
     const marcas = construirMarcas(analisisDe(texto), VISTA_INICIAL);
     expect(marcas).toHaveLength(2);
+    expect(marcas.every(({ clase }) => clase.split(' ').includes('rima-larga'))).toBe(true);
+  });
+
+  it('pintan con otro color lo que un tramo solo comparte con parte de su grupo', () => {
+    const texto = 'dame la mano\nespera tras tanto\nfigura de barro\neso que guardo';
+    const marcas = construirMarcas(analisisDe(texto, { tolerancia: 'estricta' }), VISTA_INICIAL);
+    const colorDe = (fragmento: string) =>
+      marcas.find((marca) => cortar(texto, marca) === fragmento)?.estilo;
+
+    expect(marcas.map((marca) => cortar(texto, marca))).toEqual([
+      'la mano',
+      'tras tanto',
+      'de ',
+      'barro',
+      'que ',
+      'guardo',
+    ]);
+    expect(colorDe('la mano')).toBeDefined();
+    expect(colorDe('barro')).toBe(colorDe('la mano'));
+    expect(colorDe('guardo')).toBe(colorDe('la mano'));
+    expect(colorDe('de ')).toBe(colorDe('que '));
+    expect(colorDe('de ')).not.toBe(colorDe('barro'));
+    // El relleno depende del largo del tramo entero, no del de cada parte.
     expect(marcas.every(({ clase }) => clase.split(' ').includes('rima-larga'))).toBe(true);
   });
 

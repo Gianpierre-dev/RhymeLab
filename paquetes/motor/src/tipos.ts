@@ -59,9 +59,25 @@ export interface VersoMetrico {
 }
 
 /** Sílabas consecutivas de un verso que riman con las de otro lugar de la letra. */
+/**
+ * Parte de un tramo de rima. Las partes de una misma rama coinciden entre sí sílaba a
+ * sílaba, mientras que un grupo solo asegura que sus tramos terminan igual.
+ */
+export interface ParteDeTramo {
+  /**
+   * La rama principal de un grupo lleva el número del grupo; las que se separan de ella,
+   * números que siguen al del último grupo, por orden de aparición.
+   */
+  idRama: number;
+  inicio: number;
+  fin: number;
+}
+
 export interface TramoRima {
   /** Compartido por los tramos que riman; desde 1, por orden de aparición. */
   idGrupo: number;
+  /** Cubren el tramo de izquierda a derecha, sin huecos. */
+  partes: ParteDeTramo[];
   tipo: 'consonante' | 'asonante';
   coincidencia: 'exacta' | 'aproximada';
   origen: 'detectada' | 'manual';

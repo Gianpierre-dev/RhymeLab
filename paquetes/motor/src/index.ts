@@ -23,6 +23,7 @@ export type {
   Lectura,
   PalabraAnalizada,
   PerfilFonetico,
+  ParteDeTramo,
   Rango,
   Silaba,
   Tolerancia,
