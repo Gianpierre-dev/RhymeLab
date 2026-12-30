@@ -121,6 +121,19 @@
   border-bottom-style: dashed;
 }
 
+/*
+ * Calco de sonido: el mismo tramo de sonidos en otro lugar. Va por encima del texto,
+ * para no competir con el subrayado de la rima ni con el trazo del eco.
+ */
+.calco {
+  border-top: 2px solid var(--color-tenue);
+  padding-top: 0.1em;
+}
+
+.calco-doble {
+  border-top: 4px double var(--color-tenue);
+}
+
 .fragmento-apartado {
   outline: 1px dashed var(--color-texto);
   outline-offset: 1px;

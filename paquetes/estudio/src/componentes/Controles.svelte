@@ -22,6 +22,7 @@
     texto: minimo === 1 ? '1 (todas)' : `${minimo}`,
     minimo,
   }));
+  /** Opciones de las capas que se ven o se ocultan: ecos y sonidos repetidos. */
   const ECOS = [
     { valor: 'si', texto: 'Ver' },
     { valor: 'no', texto: 'Ocultar' },
@@ -79,6 +80,13 @@
     valor={estudio.vista.ecos ? 'si' : 'no'}
     alElegir={(valor: (typeof ECOS)[number]['valor']) =>
       (estudio.vista = { ...estudio.vista, ecos: valor === 'si' })}
+  />
+  <Segmentado
+    etiqueta="Sonidos repetidos"
+    opciones={ECOS}
+    valor={estudio.vista.calcos ? 'si' : 'no'}
+    alElegir={(valor: (typeof ECOS)[number]['valor']) =>
+      (estudio.vista = { ...estudio.vista, calcos: valor === 'si' })}
   />
   <Segmentado
     etiqueta="Perfil fonético"

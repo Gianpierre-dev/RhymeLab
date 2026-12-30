@@ -10,9 +10,16 @@ export interface Vista {
   readonly minimoInternas: (typeof MINIMOS_DE_INTERNAS)[number];
   /** Muestra los ecos de consonantes, con un trazo aparte del de las rimas. */
   readonly ecos: boolean;
+  /** Muestra los calcos de sonido, con un trazo por encima del texto. */
+  readonly calcos: boolean;
 }
 
-export const VISTA_INICIAL: Vista = { filtro: 'todas', minimoInternas: 2, ecos: true };
+export const VISTA_INICIAL: Vista = {
+  filtro: 'todas',
+  minimoInternas: 2,
+  ecos: true,
+  calcos: true,
+};
 
 const MINIMO_MULTISILABICO = 2;
 

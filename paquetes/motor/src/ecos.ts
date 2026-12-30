@@ -1,3 +1,4 @@
+import { agruparParejas } from './agrupacion';
 import type { EcoConsonantico, PalabraAnalizada } from './tipos';
 
 /** Consonantes que dos fragmentos deben compartir para que se oiga el eco. */
@@ -119,46 +120,18 @@ function buscarParejas(
  * consonantes, en cualquier orden. Devuelve los de cada verso, en orden y sin solaparse.
  */
 export function detectarEcos(versos: readonly PalabrasDeVerso[]): EcoConsonantico[][] {
-  const porVerso = versos.map(fragmentosDe);
-  // Cada fragmento elegido apunta a otro de su mismo eco; el que se apunta a sí mismo lo representa.
-  const padres = new Map<Fragmento, Fragmento>();
-  const elegidos = versos.map((): Fragmento[] => []);
-
-  const representante = (fragmento: Fragmento): Fragmento => {
-    const padre = padres.get(fragmento) ?? fragmento;
-    return padre === fragmento ? fragmento : representante(padre);
-  };
-  const cabe = (fragmento: Fragmento): boolean =>
-    padres.has(fragmento) ||
-    !(elegidos[fragmento.verso] ?? []).some((otro) => seSolapan(otro, fragmento));
-  const elegir = (fragmento: Fragmento): void => {
-    if (padres.has(fragmento)) return;
-    padres.set(fragmento, fragmento);
-    elegidos[fragmento.verso]?.push(fragmento);
-  };
-
-  // Las mejores parejas eligen primero; las que pisan a una ya elegida se descartan.
-  for (const { a, b } of buscarParejas(versos, porVerso)) {
-    if (!cabe(a) || !cabe(b)) continue;
-    elegir(a);
-    elegir(b);
-    padres.set(representante(b), representante(a));
-  }
-
-  const ids = new Map<Fragmento, number>();
-  return elegidos.map((fragmentos) =>
-    fragmentos
-      .sort((uno, otro) => uno.primera - otro.primera)
-      .map((fragmento): EcoConsonantico => {
-        const raiz = representante(fragmento);
-        const idEco = ids.get(raiz) ?? ids.size + 1;
-        ids.set(raiz, idEco);
-        return {
-          idEco,
-          consonantes: fragmento.consonantes.join('-'),
-          inicio: fragmento.inicio,
-          fin: fragmento.fin,
-        };
+  const parejas = buscarParejas(versos, versos.map(fragmentosDe));
+  return agruparParejas(
+    versos.length,
+    parejas.map(({ a, b }) => [a, b] as const),
+  ).map((agrupados) =>
+    agrupados.map(
+      ({ trozo, id }): EcoConsonantico => ({
+        idEco: id,
+        consonantes: trozo.consonantes.join('-'),
+        inicio: trozo.inicio,
+        fin: trozo.fin,
       }),
+    ),
   );
 }

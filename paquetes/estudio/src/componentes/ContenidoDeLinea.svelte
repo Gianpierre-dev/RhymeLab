@@ -19,10 +19,11 @@
     </span>
   </span>
   <span class="min-w-0 break-words">
-    {#each linea.fragmentos as { texto, marca, eco }, orden (orden)}{#if marca || eco}<span
-          class={[marca?.clase, eco?.clase]}
+    {#each linea.fragmentos as { texto, marca, eco, calco }, orden (orden)}{#if marca || eco || calco}<span
+          class={[marca?.clase, eco?.clase, calco?.clase]}
           style={marca?.estilo}
-          title={eco?.titulo}>{texto}</span
+          title={[eco?.titulo, calco?.titulo].filter(Boolean).join(' · ') || undefined}
+          >{texto}</span
         >{:else}{texto}{/if}{/each}
   </span>
 {:else}

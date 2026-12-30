@@ -74,11 +74,12 @@ describe('vista guardada', () => {
       filtro: 'todas',
       minimoInternas: 3,
       ecos: true,
+      calcos: true,
     });
   });
 
   it('conserva los ecos apagados', () => {
-    const vista = { filtro: 'todas', minimoInternas: 2, ecos: false };
+    const vista = { filtro: 'todas', minimoInternas: 2, ecos: false, calcos: true };
     expect(leerVista(vista)).toEqual(vista);
   });
 });

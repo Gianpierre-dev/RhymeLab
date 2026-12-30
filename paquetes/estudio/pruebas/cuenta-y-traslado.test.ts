@@ -138,7 +138,7 @@ describe('trasladar', () => {
   });
 
   it('lo propio del dispositivo se queda también en el origen', async () => {
-    const vista = { filtro: 'todas', minimoInternas: 2, ecos: true } as const;
+    const vista = { filtro: 'todas', minimoInternas: 2, ecos: true, calcos: true } as const;
     await origen.recordar({ vista, letraAbierta: LETRA_ID });
     await trasladar(origen, destino, { conEstreno: false });
     expect(await origen.leerDispositivo()).toEqual({ vista });

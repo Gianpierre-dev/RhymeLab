@@ -46,6 +46,24 @@ export function construirMarcasDeEco({ versos }: AnalisisLetra, vista: Vista): M
   );
 }
 
+/** Un calco de sonido resaltado. Puede cubrir, o cortar, una rima o un eco. */
+export type MarcaDeCalco = MarcaDeEco;
+
+const TRAZOS_DE_CALCO = ['simple', 'doble'] as const;
+
+/** Marcas de los calcos de la letra, en orden. El trazo alterna como en los ecos. */
+export function construirMarcasDeCalco({ versos }: AnalisisLetra, vista: Vista): MarcaDeCalco[] {
+  if (!vista.calcos) return [];
+  return versos.flatMap(({ calcos }) =>
+    calcos.map(({ idCalco, sonido, inicio, fin }) => ({
+      inicio,
+      fin,
+      clase: `calco calco-${TRAZOS_DE_CALCO[(idCalco - 1) % TRAZOS_DE_CALCO.length] ?? 'simple'}`,
+      titulo: `Mismo sonido: ${sonido}`,
+    })),
+  );
+}
+
 /** Aspecto de los grupos que se ven con esta vista. Los ocultos no tienen. */
 export function aspectosDeLetra(
   { versos }: AnalisisLetra,

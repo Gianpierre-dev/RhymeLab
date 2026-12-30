@@ -9,7 +9,11 @@ import {
   type Rango,
 } from '@rhymelab/motor';
 import { SIN_CORRECCIONES, trasladarCorrecciones, type Correcciones } from '../logica/correcciones';
-import { construirMarcas, construirMarcasDeEco } from '../logica/marcas';
+import {
+  construirMarcas,
+  construirMarcasDeCalco,
+  construirMarcasDeEco,
+} from '../logica/marcas';
 import { filasDelMargen, type FilaDelMargen } from '../logica/margen';
 import { trasladarRangos, unirRangos } from '../logica/rangos';
 import type { Vista } from '../logica/vista';
@@ -94,8 +98,11 @@ function decorar(analisis: AnalisisLetra, estado: EditorState): DecorationSet {
   const ecos = construirMarcasDeEco(analisis, vista).map(({ inicio, fin, clase, titulo }) =>
     Decoration.mark({ class: clase, attributes: { title: titulo } }).range(inicio, fin),
   );
-  // Un eco puede solaparse con una rima: juntas hay que ordenarlas.
-  return Decoration.set([...rimas, ...ecos], true);
+  const calcos = construirMarcasDeCalco(analisis, vista).map(({ inicio, fin, clase, titulo }) =>
+    Decoration.mark({ class: clase, attributes: { title: titulo } }).range(inicio, fin),
+  );
+  // Las tres clases de marca pueden solaparse entre sí: juntas hay que ordenarlas.
+  return Decoration.set([...rimas, ...ecos, ...calcos], true);
 }
 
 function analizarEstado(estado: EditorState, analizar: AnalizadorDeLetras): LetraAnalizada {

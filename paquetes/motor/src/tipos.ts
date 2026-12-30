@@ -87,6 +87,19 @@ export interface EcoConsonantico {
   fin: number;
 }
 
+/**
+ * Sílabas cuyo sonido reaparece igual en otro lugar cercano, sin mirar los espacios ni
+ * el acento: «medio» / «me dio», «atravesar» / «besado», «hábitat» / «habitar».
+ */
+export interface CalcoSonoro {
+  /** Compartido por los fragmentos que suenan igual; desde 1, por orden de aparición. */
+  idCalco: number;
+  /** Los sonidos que se repiten: `besa`. Las sílabas marcadas pueden tener alguno más. */
+  sonido: string;
+  inicio: number;
+  fin: number;
+}
+
 /** Una línea de la letra, también si está vacía. */
 export interface VersoAnalizado {
   /** Número de línea, desde 0. */
@@ -100,6 +113,8 @@ export interface VersoAnalizado {
   tramos: TramoRima[];
   /** En orden y sin palabras en común. Pueden coincidir con un tramo de rima. */
   ecos: EcoConsonantico[];
+  /** En orden y sin sílabas en común. Pueden coincidir con un tramo de rima o con un eco. */
+  calcos: CalcoSonoro[];
 }
 
 export interface AnalisisLetra {

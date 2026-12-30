@@ -1,4 +1,5 @@
 import { crearLectorDeLineas } from './cache-de-versos';
+import { detectarCalcos } from './calcos';
 import type { DiccionarioPronunciacion } from './diccionarios';
 import { detectarEcos } from './ecos';
 import { dividirEnLineas } from './lineas';
@@ -70,6 +71,7 @@ export function crearAnalizador(): AnalizadorDeLetras {
       rimasManuales: opciones.rimasManuales ?? [],
     });
     const ecos = detectarEcos(versos);
+    const calcos = detectarCalcos(versos);
 
     return {
       versos: versos.map(({ silabas, silabasMetricas }, indice) => ({
@@ -81,6 +83,7 @@ export function crearAnalizador(): AnalizadorDeLetras {
         silabas,
         tramos: tramos[indice] ?? [],
         ecos: ecos[indice] ?? [],
+        calcos: calcos[indice] ?? [],
       })),
     };
   };

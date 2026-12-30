@@ -46,6 +46,7 @@ describe('líneas de la letra', () => {
       silabas: [],
       tramos: [],
       ecos: [],
+      calcos: [],
     });
   });
 });
