@@ -10,6 +10,12 @@ interface ServidorDeBun {
 
 /** Por encima del mayor límite de las rutas; corta antes de leer cuerpos enormes. */
 const CUERPO_MAXIMO = 4 * 1024 * 1024;
+/**
+ * Segundos sin tráfico antes de cortar una conexión. Por encima de lo que espera la
+ * aplicación (20 s): con el valor por defecto de Bun, 10 s, una respuesta lenta se
+ * cortaba sin error en vez de llegar.
+ */
+const ESPERA_SIN_TRAFICO = 30;
 
 const configuracion = leerConfiguracion(process.env);
 const { bd } = conectar({
@@ -26,6 +32,7 @@ export default {
   port: configuracion.puerto,
   hostname: configuracion.anfitrion,
   maxRequestBodySize: CUERPO_MAXIMO,
+  idleTimeout: ESPERA_SIN_TRAFICO,
   fetch: (peticion: Request, servidor: ServidorDeBun) =>
     app.fetch(peticion, { ipConexion: servidor.requestIP(peticion)?.address }),
 };

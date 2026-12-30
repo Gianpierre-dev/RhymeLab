@@ -5,7 +5,8 @@ import { ConsultaDeRimas, type EstadoDeConsulta } from '../../red/consulta-de-ri
 /** Busca rimas de una palabra. Solo consulta al pedirlo o al cambiar un filtro. */
 export class BuscadorDeRimas {
   estado = $state.raw<EstadoDeConsulta>({ fase: 'inicio' });
-  filtros = $state.raw<FiltrosDeRima>({ tipo: 'consonante', idioma: 'espanol', silabas: null });
+  // Los dos idiomas: la rima es de sonido, y una palabra inglesa no tiene rimas en español.
+  filtros = $state.raw<FiltrosDeRima>({ tipo: 'consonante', idioma: 'todos', silabas: null });
 
   #claves: ClavesDeRima | null = null;
   readonly #consulta = new ConsultaDeRimas((estado) => (this.estado = estado));

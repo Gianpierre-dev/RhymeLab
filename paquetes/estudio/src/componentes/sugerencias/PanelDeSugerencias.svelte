@@ -147,8 +147,8 @@
       {:else if buscador.estado.fase === 'lista'}
         <p role="status" class="text-sm break-words">
           {#if cantidad === 0}
-            No hay sugerencias para «{buscado}» con estos filtros. Prueba con otro tipo de rima u otra
-            cantidad de sílabas.
+            No hay sugerencias para «{buscado}» con estos filtros. Prueba con otro tipo de rima, otro
+            idioma u otra cantidad de sílabas.
           {:else}
             {cantidad} {cantidad === 1 ? 'sugerencia' : 'sugerencias'} para «{buscado}»
           {/if}

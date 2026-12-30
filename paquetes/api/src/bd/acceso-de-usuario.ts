@@ -28,6 +28,23 @@ interface OpcionesDeBusqueda {
 /** Postgres admite 65 535 parámetros por sentencia. */
 const FILAS_POR_INSERCION = 1_000;
 
+/** La última escritura pedida por cada usuario, mientras tenga alguna en curso. */
+const turnos = new Map<string, Promise<void>>();
+
+/** Ejecuta la tarea cuando terminen las anteriores del mismo usuario, hayan fallado o no. */
+function enTurno<T>(usuarioId: string, tarea: () => Promise<T>): Promise<T> {
+  const resultado = (turnos.get(usuarioId) ?? Promise.resolve()).then(tarea);
+  const turno = resultado.then(
+    () => undefined,
+    () => undefined,
+  );
+  turnos.set(usuarioId, turno);
+  void turno.then(() => {
+    if (turnos.get(usuarioId) === turno) turnos.delete(usuarioId);
+  });
+  return resultado;
+}
+
 /**
  * Única puerta a los datos de los usuarios. Se construye con el usuario de la
  * sesión y agrega su filtro a cada sentencia; quien la recibe no tiene acceso a
@@ -36,14 +53,23 @@ const FILAS_POR_INSERCION = 1_000;
 export class AccesoDeUsuario {
   readonly #bd: BaseDeDatos;
   readonly #usuarioId: string;
+  readonly #dentroDeTransaccion: boolean;
 
-  constructor(bd: BaseDeDatos, usuarioId: string) {
+  constructor(bd: BaseDeDatos, usuarioId: string, dentroDeTransaccion = false) {
     this.#bd = bd;
     this.#usuarioId = usuarioId;
+    this.#dentroDeTransaccion = dentroDeTransaccion;
   }
 
+  /**
+   * Las transacciones de escritura de un usuario se abren de a una. La base ya las
+   * ordena con el bloqueo de su secuencia, pero ahí cada una espera ocupando una
+   * conexión: un usuario con muchas escrituras a la vez dejaba sin conexiones a los demás.
+   */
   transaccion<T>(tarea: (acceso: AccesoDeUsuario) => Promise<T>): Promise<T> {
-    return this.#bd.transaction((tx) => tarea(new AccesoDeUsuario(tx, this.#usuarioId)));
+    const abrir = () =>
+      this.#bd.transaction((tx) => tarea(new AccesoDeUsuario(tx, this.#usuarioId, true)));
+    return this.#dentroDeTransaccion ? abrir() : enTurno(this.#usuarioId, abrir);
   }
 
   /** Varias lecturas que ven los datos en un mismo instante. */
