@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PalabraPronunciada } from '@rhymelab/motor';
   import type { Estudio } from '../estudio.svelte';
+  import { aspectosDeLetra } from '../logica/marcas';
   import type { DetalleDePalabra } from '../logica/palabra';
   import Dialogo from './Dialogo.svelte';
   import FormularioDePronunciacion from './FormularioDePronunciacion.svelte';
@@ -34,7 +35,10 @@
   </div>
 
   <SilabasDePalabra {estudio} {palabra} />
-  <RimasDePalabra tramos={palabra.tramos} />
+  <RimasDePalabra
+    tramos={palabra.tramos}
+    aspectos={aspectosDeLetra(estudio.analizada.analisis, estudio.vista)}
+  />
 
   <div class="flex flex-wrap gap-2">
     <!-- Un número se lee con varias palabras: no tiene una entrada propia de diccionario. -->

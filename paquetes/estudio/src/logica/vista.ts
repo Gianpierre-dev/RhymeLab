@@ -25,16 +25,36 @@ export function largoDelNucleo(tramo: TramoRima, silabas: readonly Silaba[]): nu
 }
 
 /**
- * Tramos de un verso que se muestran. El largo mínimo solo afecta a las rimas
- * internas detectadas: las finales y las que marcó el usuario se ven siempre.
+ * El largo mínimo afecta a las rimas internas detectadas y, de las finales, solo a las
+ * asonantes de 1 sílaba (soy / corazón), que casi no se oyen. Lo que marcó el usuario se ve siempre.
  */
-export function tramosVisibles(
+function tramosDelVerso(
   { tramos, silabas }: VersoAnalizado,
   { filtro, minimoInternas }: Vista,
 ): TramoRima[] {
   return tramos.filter((tramo) => {
     if (filtro === 'multisilabicas' && tramo.cantidadSilabas < MINIMO_MULTISILABICO) return false;
-    if (tramo.esFinal || tramo.origen === 'manual') return true;
-    return largoDelNucleo(tramo, silabas) >= minimoInternas;
+    if (tramo.origen === 'manual') return true;
+    const nucleo = largoDelNucleo(tramo, silabas);
+    if (tramo.esFinal) return nucleo > 1 || tramo.tipo === 'consonante' || minimoInternas === 1;
+    return nucleo >= minimoInternas;
   });
+}
+
+/**
+ * Tramos que se muestran en cada verso de la letra. Un tramo cuyo grupo quedó sin otro
+ * tramo visible se oculta también: pintado solo, parecería rimar con algo que no se ve.
+ */
+export function tramosVisiblesDeLetra(
+  versos: readonly VersoAnalizado[],
+  vista: Vista,
+): TramoRima[][] {
+  const porVerso = versos.map((verso) => tramosDelVerso(verso, vista));
+  const cantidades = new Map<number, number>();
+  for (const { idGrupo } of porVerso.flat()) {
+    cantidades.set(idGrupo, (cantidades.get(idGrupo) ?? 0) + 1);
+  }
+  return porVerso.map((tramos) =>
+    tramos.filter(({ idGrupo }) => (cantidades.get(idGrupo) ?? 0) > 1),
+  );
 }

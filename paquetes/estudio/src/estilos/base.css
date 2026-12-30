@@ -77,13 +77,19 @@
   }
 }
 
-/* Resaltado de rimas. El trazo distingue las aproximadas; el peso, las manuales. */
+/*
+ * Resaltado de rimas. Las de 1 y 2 sílabas llevan solo el trazo; las de 3 o más, también el
+ * relleno. El trazo distingue las aproximadas; el peso, las manuales.
+ */
 .rima {
   border-radius: 2px;
-  background: color-mix(in srgb, var(--color-rima) var(--opacidad-rima), transparent);
   color: var(--color-rima);
   text-decoration: underline solid 2px;
   text-underline-offset: 0.3em;
+}
+
+.rima-larga {
+  background: color-mix(in srgb, var(--color-rima) var(--opacidad-rima), transparent);
 }
 
 .rima-linea-ambas {

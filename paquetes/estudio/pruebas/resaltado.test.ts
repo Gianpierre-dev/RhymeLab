@@ -1,33 +1,73 @@
-import type { VersoAnalizado } from '@rhymelab/motor';
+import type { TramoRima, VersoAnalizado } from '@rhymelab/motor';
 import { describe, expect, it } from 'vitest';
-import { aspectoDeGrupo, COLORES_DE_GRUPO } from '../src/logica/colores';
+import { aspectosDeGrupos, COLORES_DE_GRUPO } from '../src/logica/colores';
 import { construirMarcas } from '../src/logica/marcas';
 import {
   largoDelNucleo,
   MINIMOS_DE_INTERNAS,
-  tramosVisibles,
+  tramosVisiblesDeLetra,
   VISTA_INICIAL,
   type Vista,
 } from '../src/logica/vista';
 import { analisisDe, cortar, rangoDe, versosDe } from './ayudas';
 
-describe('aspecto de un grupo', () => {
-  it('depende solo de su identificador', () => {
-    expect(aspectoDeGrupo(3)).toEqual({ color: 3, linea: 'abajo' });
-    expect(aspectoDeGrupo(3)).toEqual(aspectoDeGrupo(3));
+function tramoDe(idGrupo: number): TramoRima {
+  return {
+    idGrupo,
+    tipo: 'consonante',
+    coincidencia: 'exacta',
+    origen: 'detectada',
+    cantidadSilabas: 2,
+    esFinal: true,
+    esqueleto: 'a-a',
+    inicio: 0,
+    fin: 1,
+  };
+}
+
+describe('aspecto de los grupos', () => {
+  it('los primeros grupos toman los colores en orden, con el trazo abajo', () => {
+    const aspectos = aspectosDeGrupos([[tramoDe(1)], [tramoDe(1), tramoDe(2)], [tramoDe(2)]]);
+    expect(aspectos.get(1)).toEqual({ color: 1, linea: 'abajo' });
+    expect(aspectos.get(2)).toEqual({ color: 2, linea: 'abajo' });
+    expect(aspectos.size).toBe(2);
   });
 
-  it('al agotar los colores, los repite con otro trazo', () => {
-    expect(aspectoDeGrupo(COLORES_DE_GRUPO)).toEqual({ color: COLORES_DE_GRUPO, linea: 'abajo' });
-    expect(aspectoDeGrupo(COLORES_DE_GRUPO + 1)).toEqual({ color: 1, linea: 'ambas' });
-    expect(aspectoDeGrupo(2 * COLORES_DE_GRUPO + 1)).toEqual({ color: 1, linea: 'arriba' });
-    expect(aspectoDeGrupo(3 * COLORES_DE_GRUPO + 1)).toEqual({ color: 1, linea: 'abajo' });
+  it('un color se repite solo en grupos alejados, sin cambiar el trazo', () => {
+    // El grupo g ocupa los versos g y g + 1: siempre hay dos grupos a la vez.
+    const GRUPOS = 40;
+    const versos = Array.from({ length: GRUPOS + 1 }, (_, verso) =>
+      [verso, verso + 1].filter((id) => id >= 1 && id <= GRUPOS).map(tramoDe),
+    );
+    const aspectos = aspectosDeGrupos(versos);
+    const ids = Array.from({ length: GRUPOS }, (_, indice) => indice + 1);
+    expect(ids.every((id) => aspectos.get(id)?.linea === 'abajo')).toBe(true);
+    const cercanos = ids.flatMap((uno) =>
+      ids.filter(
+        (otro) =>
+          otro > uno &&
+          otro - uno < COLORES_DE_GRUPO &&
+          aspectos.get(uno)?.color === aspectos.get(otro)?.color,
+      ),
+    );
+    expect(cercanos).toEqual([]);
+    expect(new Set(ids.map((id) => aspectos.get(id)?.color)).size).toBe(COLORES_DE_GRUPO);
+  });
+
+  it('si coinciden más grupos que colores, el que repite color cambia de trazo', () => {
+    const ids = Array.from({ length: COLORES_DE_GRUPO + 1 }, (_, indice) => indice + 1);
+    const aspectos = aspectosDeGrupos([ids.map(tramoDe), ids.map(tramoDe)]);
+    const distintos = new Set(
+      ids.map((id) => `${aspectos.get(id)?.color} ${aspectos.get(id)?.linea}`),
+    );
+    expect(distintos.size).toBe(ids.length);
+    expect(aspectos.get(COLORES_DE_GRUPO + 1)).toEqual({ color: 1, linea: 'ambas' });
   });
 });
 
 function visibles(texto: string, versos: VersoAnalizado[], vista: Partial<Vista>): string[] {
-  return versos.flatMap((verso) =>
-    tramosVisibles(verso, { ...VISTA_INICIAL, ...vista }).map((tramo) => cortar(texto, tramo)),
+  return tramosVisiblesDeLetra(versos, { ...VISTA_INICIAL, ...vista }).flatMap((tramos) =>
+    tramos.map((tramo) => cortar(texto, tramo)),
   );
 }
 
@@ -73,7 +113,7 @@ describe('filtros', () => {
     expect(visibles(letra, analizados, { filtro: 'multisilabicas' })).toEqual(esperados);
   });
 
-  it('el largo mínimo oculta internas cortas, nunca las finales', () => {
+  it('el largo mínimo oculta internas cortas, no las finales consonantes', () => {
     const letra = 'casa sin luz\nmasa con cruz';
     const analizados = versosDe(letra);
     const dos = visibles(letra, analizados, { minimoInternas: 2 });
@@ -100,6 +140,30 @@ describe('filtros', () => {
     expect(ocultas).toHaveLength(2);
     expect(ocultas.every((tramo) => tramo.endsWith('or'))).toBe(true);
     expect(conUna).toHaveLength(analizados.flatMap(({ tramos }) => tramos).length);
+  });
+
+  it('una rima no queda pintada sola cuando su pareja está oculta', () => {
+    // «amor» es interna de 1 sílaba y «dolor», final: con mínimo 2 solo quedaría «dolor».
+    const letra = 'el amor se fue\nque dolor';
+    const analizados = versosDe(letra);
+    const [todas] = MINIMOS_DE_INTERNAS;
+    const conUna = visibles(letra, analizados, { minimoInternas: todas });
+    expect(conUna.filter((tramo) => tramo.endsWith('or'))).toHaveLength(2);
+    expect(visibles(letra, analizados, { minimoInternas: 2 })).toEqual([]);
+  });
+
+  it('las finales asonantes de 1 sílaba solo se ven con mínimo 1', () => {
+    const letra = 'lo que soy\nel corazón';
+    const analizados = versosDe(letra);
+    const [todas] = MINIMOS_DE_INTERNAS;
+    expect(visibles(letra, analizados, { minimoInternas: todas })).toHaveLength(2);
+    expect(visibles(letra, analizados, { minimoInternas: 2 })).toEqual([]);
+  });
+
+  it('las finales consonantes de 1 sílaba se ven siempre', () => {
+    const letra = 'casa sol\nmasa gol';
+    const cuatro = visibles(letra, versosDe(letra), { minimoInternas: 4 });
+    expect(cuatro.map((tramo) => tramo.slice(-2))).toEqual(['ol', 'ol']);
   });
 
   it('el largo mínimo no oculta lo que el usuario marcó a mano', () => {
@@ -129,6 +193,13 @@ describe('marcas del editor', () => {
         estilo: '--color-rima: var(--color-grupo-1)',
       },
     ]);
+  });
+
+  it('distinguen las rimas de 3 sílabas o más de las de 1 y 2 con una clase', () => {
+    const texto = 'caminando solo\nimaginando todo';
+    const marcas = construirMarcas(analisisDe(texto), VISTA_INICIAL);
+    expect(marcas).toHaveLength(2);
+    expect(marcas.every(({ clase }) => clase.split(' ').includes('rima-larga'))).toBe(true);
   });
 
   it('distinguen aproximadas y manuales con una clase, no solo con el color', () => {

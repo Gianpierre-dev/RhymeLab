@@ -1,12 +1,22 @@
 <script lang="ts">
   import type { TramoRima } from '@rhymelab/motor';
-  import { aspectoDeGrupo } from '../logica/colores';
+  import type { AspectoDeGrupo } from '../logica/colores';
+  import { decoracionDe } from '../logica/marcas';
 
   interface Props {
     tramos: readonly TramoRima[];
+    /** Aspecto de los grupos que se ven en la letra. */
+    aspectos: ReadonlyMap<number, AspectoDeGrupo>;
   }
 
-  const { tramos }: Props = $props();
+  const { tramos, aspectos }: Props = $props();
+
+  const filas = $derived(
+    tramos.map((tramo) => {
+      const aspecto = aspectos.get(tramo.idGrupo);
+      return { tramo, decoracion: aspecto === undefined ? null : decoracionDe(tramo, aspecto) };
+    }),
+  );
 
   function describir({ tipo, coincidencia, origen }: TramoRima): string {
     const base = `${tipo} ${coincidencia}`;
@@ -20,20 +30,15 @@
     <p class="mt-1 text-sm text-tenue">Esta palabra no rima dentro del alcance elegido.</p>
   {:else}
     <ul class="mt-2 flex flex-col gap-2 text-sm">
-      {#each tramos as tramo (tramo.inicio)}
+      {#each filas as { tramo, decoracion } (tramo.inicio)}
         <li class="flex flex-wrap items-baseline gap-x-2">
-          <span
-            class={[
-              'rima px-1 font-letra',
-              `rima-linea-${aspectoDeGrupo(tramo.idGrupo).linea}`,
-              `rima-${tramo.coincidencia}`,
-            ]}
-            style:--color-rima="var(--color-grupo-{aspectoDeGrupo(tramo.idGrupo).color})"
-          >
+          <span class={['px-1 font-letra', decoracion?.clase]} style={decoracion?.estilo}>
             {tramo.esqueleto}
           </span>
           <span>Grupo {tramo.idGrupo}</span>
-          <span class="text-tenue">{describir(tramo)}</span>
+          <span class="text-tenue">
+            {describir(tramo)}{decoracion === null ? ', oculta por el filtro' : ''}
+          </span>
         </li>
       {/each}
     </ul>
