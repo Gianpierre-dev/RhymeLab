@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env.local
+.atl
+.vitest
+.playwright-mcp
+paquetes/datos/.cache
+docs
+odd
