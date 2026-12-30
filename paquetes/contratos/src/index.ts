@@ -1,7 +1,11 @@
 export * from './ajuste';
+export * from './busqueda';
+export * from './compartir';
 export { CUOTAS, esquemaIdentificador, LIMITES } from './comun';
 export * from './credenciales';
+export * from './entrenamiento';
 export * from './errores';
+export * from './historial';
 export * from './letra';
 export * from './libreta';
 export * from './rimas';

@@ -1,7 +1,6 @@
 import {
   ESQUEMAS_DE_RECURSO,
   esquemaConsultaDeTraida,
-  esquemaIdentificador,
   RECURSOS,
   type Cambio,
   type Recurso,
@@ -13,12 +12,14 @@ import { Hono } from 'hono';
 import * as v from 'valibot';
 import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
 import type { EntornoDeApp } from '../http/entorno';
-import { leerCuerpo, limitarCuerpo, validar } from '../http/entrada';
+import { exigirIdDeRuta, leerCuerpo, limitarCuerpo, validar } from '../http/entrada';
 import { ErrorDeApi } from '../http/errores';
 import { almacenDeAjustes } from './ajustes';
 import type { Almacen, TablaSincronizada } from './almacen';
+import { almacenDeEstimulos } from './estimulos';
 import { almacenDeLetras } from './letras';
 import { almacenDeLibretas } from './libretas';
+import { almacenDeSesiones } from './sesiones';
 import { Sincronizador } from './sincronizador';
 
 /**
@@ -52,11 +53,13 @@ function crearServicio<T extends TablaSincronizada, TDatos>(
 }
 
 export function crearRutasDeSincronizacion(reloj: () => Date) {
-  const { libretas, letras, ajustes } = ESQUEMAS_DE_RECURSO;
+  const { libretas, letras, ajustes, sesiones, estimulos } = ESQUEMAS_DE_RECURSO;
   const servicios: Record<Recurso, Servicio> = {
     libretas: crearServicio('libretas', libretas.envio, almacenDeLibretas, reloj),
     letras: crearServicio('letras', letras.envio, almacenDeLetras, reloj),
     ajustes: crearServicio('ajustes', ajustes.envio, almacenDeAjustes, reloj),
+    sesiones: crearServicio('sesiones', sesiones.envio, almacenDeSesiones, reloj),
+    estimulos: crearServicio('estimulos', estimulos.envio, almacenDeEstimulos, reloj),
   };
 
   function servicioDe(nombre: string): Servicio {
@@ -77,9 +80,7 @@ export function crearRutasDeSincronizacion(reloj: () => Date) {
     })
     .get('/:recurso/:id', async (c) => {
       const servicio = servicioDe(c.req.param('recurso'));
-      const id = v.safeParse(esquemaIdentificador, c.req.param('id'));
-      if (!id.success) throw new ErrorDeApi('no_encontrado');
-      const registro = await servicio.leer(c.var.acceso, id.output);
+      const registro = await servicio.leer(c.var.acceso, exigirIdDeRuta(c.req.param('id')));
       if (registro === undefined) throw new ErrorDeApi('no_encontrado');
       return c.json(registro);
     });

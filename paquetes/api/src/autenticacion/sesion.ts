@@ -6,7 +6,11 @@ import { ErrorDeApi } from '../http/errores';
 import type { Autenticacion } from './better-auth';
 
 /** Lo único que la API atiende sin sesión. Todo lo demás la exige, exista o no la ruta. */
-const RUTAS_PUBLICAS: ReadonlySet<string> = new Set(['POST /api/registro', 'POST /api/ingreso']);
+const RUTAS_PUBLICAS: ReadonlySet<string> = new Set([
+  'POST /api/registro',
+  'POST /api/ingreso',
+  'GET /api/letra-compartida',
+]);
 
 export function copiarCookies(origen: Headers, c: Context): void {
   for (const cookie of origen.getSetCookie()) c.header('set-cookie', cookie, { append: true });

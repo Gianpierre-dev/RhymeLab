@@ -1,7 +1,14 @@
-import { desc, eq, sql, type SQL } from 'drizzle-orm';
+import { desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { BaseDeDatos } from './conexion';
-import { letra, letraVersion, secuenciaCambios } from './esquema';
+import { consultaDeLetras, type BusquedaDeLetras } from './consulta-de-letras';
+import {
+  enlaceCompartido,
+  letra,
+  letraBusqueda,
+  letraVersion,
+  secuenciaCambios,
+} from './esquema';
 
 /** Tabla cuyas filas pertenecen a un usuario. */
 export type TablaDeUsuario = PgTable & { readonly usuarioId: PgColumn };
@@ -94,6 +101,7 @@ export class AccesoDeUsuario {
   /**
    * Marca como eliminadas las letras vigentes de una libreta. Cada una recibe una
    * versión y un número de cambio propios, para que llegue a los otros dispositivos.
+   * También revoca sus enlaces: recuperar una letra no debe volver a publicarla.
    */
   async eliminarLetrasDe(libretaId: string, ahora: Date): Promise<void> {
     const vigentes = this.#propias(
@@ -102,6 +110,12 @@ export class AccesoDeUsuario {
     );
     const cantidad = await this.#bd.$count(letra, vigentes);
     if (cantidad === 0) return;
+    const idsVigentes = this.#bd.select({ id: letra.id }).from(letra).where(vigentes);
+    await this.actualizar(
+      enlaceCompartido,
+      { revocadoEn: ahora },
+      sql`${isNull(enlaceCompartido.revocadoEn)} and ${inArray(enlaceCompartido.letraId, idsVigentes)}`,
+    );
     const anterior = (await this.reservarCambio(cantidad)) - cantidad;
 
     const numeradas = this.#bd
@@ -124,6 +138,36 @@ export class AccesoDeUsuario {
       .where(this.#propias(letra, eq(letra.id, numeradas.id)));
   }
 
+  /** Actualiza las palabras por las que se encuentra una letra. Llegan ya normalizadas. */
+  async indexarLetra(letraId: string, titulo: string, texto: string): Promise<void> {
+    const palabras = sql<string>`setweight(to_tsvector('simple', ${titulo}), 'A') || setweight(to_tsvector('simple', ${texto}), 'B')`;
+    await this.#bd
+      .insert(letraBusqueda)
+      .values({ usuarioId: this.#usuarioId, letraId, palabras })
+      .onConflictDoUpdate({
+        target: [letraBusqueda.usuarioId, letraBusqueda.letraId],
+        set: { palabras: sql`excluded.palabras` },
+      });
+  }
+
+  async buscarLetras(busqueda: BusquedaDeLetras) {
+    return await consultaDeLetras(this.#bd, this.#usuarioId, busqueda);
+  }
+
+  /** Versiones de una letra sin su texto, que puede pesar mucho entre todas. */
+  async resumirVersiones(letraId: string) {
+    return await this.#bd
+      .select({
+        version: letraVersion.version,
+        titulo: letraVersion.titulo,
+        creadoEn: letraVersion.creadoEn,
+        caracteres: sql`char_length(${letraVersion.texto})`.mapWith(Number),
+      })
+      .from(letraVersion)
+      .where(this.#propias(letraVersion, eq(letraVersion.letraId, letraId)))
+      .orderBy(desc(letraVersion.version));
+  }
+
   /** Deja solo las versiones más recientes de una letra. */
   async descartarVersionesAntiguas(letraId: string, conservar: number): Promise<void> {
     const deLaLetra = eq(letraVersion.letraId, letraId);
@@ -139,6 +183,11 @@ export class AccesoDeUsuario {
       letraVersion,
       sql`${deLaLetra} and ${letraVersion.version} <= (${primeraSobrante})`,
     );
+  }
+
+  /** Hasta el final de la transacción, ninguna otra escritura del usuario se intercala. */
+  async bloquearEscrituras(): Promise<void> {
+    await this.reservarCambio(0);
   }
 
   /**

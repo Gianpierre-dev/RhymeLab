@@ -1,4 +1,6 @@
 import { isIP } from 'node:net';
+import type { Context } from 'hono';
+import type { EntornoDeApp } from '../http/entorno';
 
 /** La dirección que agregó el proxy de confianza, o la de la conexión si no es una IP. */
 export function ipDelCliente(
@@ -34,4 +36,10 @@ export function claveDeIp(ip: string | undefined): string {
     .map((grupo) => Number.parseInt(grupo, 16));
   red.push((red.pop() ?? 0) & MASCARA_DEL_ULTIMO_GRUPO);
   return `${red.map((grupo) => grupo.toString(16)).join(':')}::/56`;
+}
+
+/** Clave de quien hace la petición. `cabeceraIp` es la que escribe el proxy de confianza. */
+export function origenDeLaPeticion(c: Context<EntornoDeApp>, cabeceraIp: string): string {
+  const cabecera = cabeceraIp === '' ? undefined : c.req.header(cabeceraIp);
+  return claveDeIp(ipDelCliente(cabecera, c.env.ipConexion));
 }

@@ -4,8 +4,10 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   ID_DE_AJUSTES,
   type DatosDeAjuste,
+  type DatosDeEstimulo,
   type DatosDeLetra,
   type DatosDeLibreta,
+  type DatosDeSesionDeEntrenamiento,
   type Recurso,
   type RespuestaDeEnvio,
   type RespuestaDeTraida,
@@ -116,6 +118,8 @@ export interface DatosPorRecurso {
   libretas: DatosDeLibreta;
   letras: DatosDeLetra;
   ajustes: DatosDeAjuste;
+  sesiones: DatosDeSesionDeEntrenamiento;
+  estimulos: DatosDeEstimulo;
 }
 
 type CambioDePrueba<D> = {
@@ -176,6 +180,14 @@ export class UsuarioDePrueba {
     await this.enviar('libretas', { id, versionConocida: 0, datos: libretaDePrueba() });
     return id;
   }
+
+  /** Crea una letra en una libreta nueva y devuelve su identificador. */
+  async crearLetra(cambios: Partial<DatosDeLetra> = {}): Promise<string> {
+    const id = randomUUID();
+    const datos = letraDePrueba(cambios.libretaId ?? (await this.crearLibreta()), cambios);
+    await this.enviar('letras', { id, versionConocida: 0, datos });
+    return id;
+  }
 }
 
 export function libretaDePrueba(cambios: Partial<DatosDeLibreta> = {}): DatosDeLibreta {
@@ -193,6 +205,20 @@ export function letraDePrueba(
     rimasManuales: [],
     acentosForzados: [],
     copiaDe: null,
+    ...cambios,
+  };
+}
+
+export function sesionDePrueba(
+  cambios: Partial<DatosDeSesionDeEntrenamiento> = {},
+): DatosDeSesionDeEntrenamiento {
+  return {
+    modo: 'conceptos',
+    intervalo: { unidad: 'compases', cada: 4 },
+    iniciadaEn: '2026-12-01T15:00:00.000Z',
+    finalizadaEn: '2026-12-01T15:05:00.000Z',
+    duracionSegundos: 300,
+    estimulos: ['la calle', 'el tiempo', 'la calle'],
     ...cambios,
   };
 }

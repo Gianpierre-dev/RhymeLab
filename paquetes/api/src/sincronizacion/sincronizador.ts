@@ -22,6 +22,9 @@ const REGISTROS_POR_TANDA = 10;
 
 type Decision = 'guardar' | 'inexistente' | 'ya_eliminado' | 'conflicto';
 
+/** Un cambio con el resumen que permite reconocerlo si se reenvía. */
+type CambioConHuella<TDatos> = Cambio<TDatos> & { readonly huella: string };
+
 interface MarcasDeRegistro {
   readonly id: string;
   readonly version: number;
@@ -60,9 +63,19 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     const presupuesto = new Presupuesto();
     const resultados: ResultadoDeCambio<TDatos>[] = [];
     for (const cambio of cambios) {
-      resultados.push(await acceso.transaccion((tx) => this.aplicar(tx, cambio, presupuesto)));
+      resultados.push(await this.enviarUno(acceso, cambio, huellaDe(cambio), presupuesto));
     }
     return resultados;
+  }
+
+  /** `huella` identifica lo que pidió el cliente, aunque los datos los haya armado el servidor. */
+  enviarUno(
+    acceso: AccesoDeUsuario,
+    cambio: Cambio<TDatos>,
+    huella: string,
+    presupuesto = new Presupuesto(),
+  ): Promise<ResultadoDeCambio<TDatos>> {
+    return acceso.transaccion((tx) => this.aplicar(tx, { ...cambio, huella }, presupuesto));
   }
 
   /** La página se corta por cantidad o por peso, pero siempre avanza al menos un registro. */
@@ -103,7 +116,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async aplicar(
     tx: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
+    cambio: CambioConHuella<TDatos>,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
     const { idCambio, id } = cambio;
@@ -128,7 +141,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
   /** Respuesta de un cambio que ya se había guardado, si lo hay. */
   private async repetir(
     tx: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
+    cambio: CambioConHuella<TDatos>,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos> | undefined> {
     const { idCambio, id } = cambio;
@@ -138,7 +151,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     const esElMismo =
       aplicado.recurso === this.recurso &&
       aplicado.registroId === id &&
-      (aplicado.huella === null || aplicado.huella === huellaDe(cambio));
+      (aplicado.huella === null || aplicado.huella === cambio.huella);
     if (!esElMismo) return { idCambio, id, estado: 'rechazado', motivo: 'cambio_reutilizado' };
     if (aplicado.copiaId !== null) {
       return this.informarCopia(tx, cambio, aplicado.copiaId, presupuesto);
@@ -148,7 +161,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async guardar(
     tx: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
+    cambio: CambioConHuella<TDatos>,
     numero: number,
     previa: Fila<T> | undefined,
   ): Promise<ResultadoDeCambio<TDatos>> {
@@ -168,7 +181,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async resolverConflicto(
     tx: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
+    cambio: CambioConHuella<TDatos>,
     numero: number,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
@@ -219,7 +232,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async recordar(
     tx: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
+    cambio: CambioConHuella<TDatos>,
     { version, ahora }: MarcasDeGuardado,
     copiaId: string | null,
   ): Promise<void> {
@@ -232,7 +245,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
         registroId: cambio.id,
         version,
         copiaId,
-        huella: huellaDe(cambio),
+        huella: cambio.huella,
         creadoEn: ahora,
       },
     ]);

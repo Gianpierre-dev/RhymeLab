@@ -1,3 +1,4 @@
+import { esquemaIdentificador } from '@rhymelab/contratos';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import * as v from 'valibot';
@@ -29,6 +30,22 @@ export function validar<TEsquema extends v.GenericSchema>(
       mensaje: problema.message,
     })),
   });
+}
+
+/** Un identificador mal formado en la ruta equivale a uno que no existe. */
+export function exigirIdDeRuta(valor: string): string {
+  const lectura = v.safeParse(esquemaIdentificador, valor);
+  if (!lectura.success) throw new ErrorDeApi('no_encontrado');
+  return lectura.output;
+}
+
+/** Mayor valor de una columna `integer`: por encima, la base daría un error. */
+const ENTERO_MAXIMO = 2_147_483_647;
+
+export function exigirEnteroDeRuta(valor: string): number {
+  const entero = /^\d{1,10}$/.test(valor) ? Number(valor) : Infinity;
+  if (entero > ENTERO_MAXIMO) throw new ErrorDeApi('no_encontrado');
+  return entero;
 }
 
 export async function leerCuerpo<TEsquema extends v.GenericSchema>(

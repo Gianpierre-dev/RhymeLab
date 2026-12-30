@@ -23,6 +23,18 @@ export const LIMITES = {
   claveDeRima: 300,
   silabasSugeridas: 20,
   sugerenciasPorConsulta: 100,
+  textoDeEstimulo: 120,
+  estimulosPorSesion: 5_000,
+  /** Suma de todos los estímulos de una sesión. */
+  caracteresPorSesion: 200_000,
+  /** En segundos: siete días. */
+  duracionDeSesion: 604_800,
+  /** Compases o segundos entre estímulos. */
+  intervaloDeSesion: 10_000,
+  textoDeBusqueda: 200,
+  resultadosPorPagina: 30,
+  /** Hasta dónde se puede avanzar en los resultados de una búsqueda. */
+  resultadosSalteados: 1_000,
 } as const;
 
 /** Lo que puede guardar un usuario; superarlo rechaza el cambio con `cuota_excedida`. */
@@ -35,6 +47,14 @@ export const CUOTAS = {
   caracteresPorLetra: 50_000,
   /** No rechaza nada: al guardar una versión nueva se descartan las más antiguas. */
   versionesPorLetra: 100,
+  estimulos: 2_000,
+  estimulosConEliminados: 10_000,
+  sesiones: 10_000,
+  sesionesConEliminadas: 20_000,
+  /** Enlaces que todavía abren una letra; superarlo es un error 409. */
+  enlaces: 100,
+  /** No rechaza nada: al crear un enlace se descartan los revocados o vencidos más antiguos. */
+  enlacesInactivos: 500,
 } as const;
 
 export function textoGuardable(maximo: number) {
@@ -66,3 +86,18 @@ export const enteroDeConsulta = v.pipe(
 );
 
 export const esquemaFecha = v.pipe(v.string(), v.isoTimestamp('La fecha no es válida.'));
+
+const PRIMERA_FECHA = Date.UTC(2000, 0, 1);
+const ULTIMA_FECHA = Date.UTC(2100, 0, 1);
+
+function esFechaRazonable(fecha: string): boolean {
+  const instante = Date.parse(fecha);
+  return instante >= PRIMERA_FECHA && instante < ULTIMA_FECHA;
+}
+
+/** Una fecha que envía el cliente. Sale en UTC, igual que como la devuelve el servidor. */
+export const esquemaFechaRecibida = v.pipe(
+  esquemaFecha,
+  v.check(esFechaRazonable, 'La fecha está fuera de rango.'),
+  v.transform((fecha) => new Date(fecha).toISOString()),
+);

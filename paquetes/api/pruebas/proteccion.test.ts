@@ -11,7 +11,7 @@ import {
 } from './ayudas';
 
 /** Únicas rutas que responden sin sesión. Ampliar esta lista es una decisión de seguridad. */
-const PUBLICAS = ['POST /api/registro', 'POST /api/ingreso'];
+const PUBLICAS = ['POST /api/registro', 'POST /api/ingreso', 'GET /api/letra-compartida'];
 /** Sirven los archivos de la app, que no contienen datos. */
 const ARCHIVOS = ['GET /assets/*', 'GET /*'];
 
@@ -37,10 +37,18 @@ describe('rutas sin sesión', () => {
   it('todas responden 401, salvo las públicas', async () => {
     const privadas = rutas().filter(({ nombre }) => ![...PUBLICAS, ...ARCHIVOS].includes(nombre));
     expect(privadas.map(({ nombre }) => nombre).sort()).toEqual([
+      'DELETE /api/enlaces/:id',
+      'GET /api/busqueda',
+      'GET /api/estadisticas',
+      'GET /api/letras/:id/enlaces',
+      'GET /api/letras/:id/versiones',
+      'GET /api/letras/:id/versiones/:version',
       'GET /api/rimas',
       'GET /api/sesion',
       'GET /api/sincronizacion/:recurso',
       'GET /api/sincronizacion/:recurso/:id',
+      'POST /api/letras/:id/enlaces',
+      'POST /api/letras/:id/versiones/:version/restauracion',
       'POST /api/salida',
       'POST /api/sincronizacion/:recurso',
     ]);
@@ -69,7 +77,8 @@ describe('rutas sin sesión', () => {
   });
 
   it('variantes de la ruta no saltan la sesión', async () => {
-    for (const ruta of ['/API/sesion', '/api//sesion', '/api/sesion/', '/api/%73esion']) {
+    const deLaPublica = ['/api/letra-compartida/', '/api/letra-compartida/../sesion'];
+    for (const ruta of ['/API/sesion', '/api//sesion', '/api/sesion/', '/api/%73esion', ...deLaPublica]) {
       expect((await entorno.pedir(ruta)).status, ruta).not.toBe(200);
     }
   });

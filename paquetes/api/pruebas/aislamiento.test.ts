@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { Recurso } from '@rhymelab/contratos';
+import {
+  CABECERA_DE_ENLACE,
+  type Recurso,
+  type RespuestaDeBusqueda,
+  type RespuestaDeEnlaceNuevo,
+  type RespuestaDeEstadisticas,
+} from '@rhymelab/contratos';
 import { and, eq, is } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +16,7 @@ import {
   ID_DE_AJUSTES,
   letraDePrueba,
   libretaDePrueba,
+  sesionDePrueba,
   type DatosPorRecurso,
   type Entorno,
   type UsuarioDePrueba,
@@ -111,6 +118,98 @@ describe('un usuario no puede leer ni modificar datos de otro', () => {
         propios: AJUSTE_DE_PRUEBA,
         ajenos: { ...AJUSTE_DE_PRUEBA, perfil: 'caribeno', alcanceVersos: 'todo' },
       }),
+  });
+
+  probarAislamiento({
+    recurso: 'sesiones',
+    preparar: () =>
+      Promise.resolve({
+        id: randomUUID(),
+        propios: sesionDePrueba(),
+        ajenos: sesionDePrueba({ modo: 'palabras', estimulos: ['de Beto'] }),
+      }),
+  });
+
+  probarAislamiento({
+    recurso: 'estimulos',
+    preparar: () =>
+      Promise.resolve({
+        id: randomUUID(),
+        propios: { modo: 'terminaciones', texto: '-ción' },
+        ajenos: { modo: 'palabras', texto: 'de Beto' },
+      }),
+  });
+
+  /** Cada ruta sobre una letra: ante la de otro responde igual que ante una inventada. */
+  const RUTAS_DE_LETRA = [
+    ['listar versiones', 'GET', '/api/letras/:id/versiones', undefined],
+    ['leer una versión', 'GET', '/api/letras/:id/versiones/1', undefined],
+    [
+      'restaurar una versión',
+      'POST',
+      '/api/letras/:id/versiones/1/restauracion',
+      { idCambio: randomUUID(), versionConocida: 1 },
+    ],
+    ['compartir', 'POST', '/api/letras/:id/enlaces', {}],
+    ['listar enlaces', 'GET', '/api/letras/:id/enlaces', undefined],
+  ] as const;
+
+  it.each(RUTAS_DE_LETRA)('letra ajena: no se puede %s', async (_nombre, metodo, ruta, cuerpo) => {
+    const ana = await entorno.registrar('Ana');
+    const beto = await entorno.registrar('Beto');
+    const letraDeAna = await ana.crearLetra();
+    const antes = await ana.traer('letras');
+    const pedir = (id: string) => beto.pedir(ruta.replace(':id', id), { metodo, cuerpo });
+
+    const ajena = await pedir(letraDeAna);
+    const inventada = await pedir(randomUUID());
+    expect([ajena.status, inventada.status]).toEqual([404, 404]);
+    expect(await ajena.json()).toEqual(await inventada.json());
+    expect(await ana.traer('letras')).toEqual(antes);
+    const enlaces = await entorno.bd.$count(
+      esquema.enlaceCompartido,
+      eq(esquema.enlaceCompartido.letraId, letraDeAna),
+    );
+    expect(enlaces).toBe(0);
+  });
+
+  it('enlace ajeno: no se puede revocar', async () => {
+    const ana = await entorno.registrar('Ana');
+    const beto = await entorno.registrar('Beto');
+    const creado = await ana.pedir(`/api/letras/${await ana.crearLetra()}/enlaces`, {
+      metodo: 'POST',
+      cuerpo: {},
+    });
+    const { enlace, token } = (await creado.json()) as RespuestaDeEnlaceNuevo;
+    const respuesta = await beto.pedir(`/api/enlaces/${enlace.id}`, { metodo: 'DELETE' });
+    expect(respuesta.status).toBe(404);
+    const abierta = await entorno.pedir('/api/letra-compartida', {
+      cabeceras: { [CABECERA_DE_ENLACE]: token },
+    });
+    expect(abierta.status).toBe(200);
+  });
+
+  it('búsqueda: no encuentra letras de otro', async () => {
+    const ana = await entorno.registrar('Ana');
+    const beto = await entorno.registrar('Beto');
+    const deAna = await ana.crearLetra({ texto: 'palabra irrepetible' });
+    const buscar = async (persona: UsuarioDePrueba) => {
+      const respuesta = await persona.pedir('/api/busqueda?texto=irrepetible');
+      return ((await respuesta.json()) as RespuestaDeBusqueda).resultados.map(({ id }) => id);
+    };
+    expect(await buscar(ana)).toEqual([deAna]);
+    expect(await buscar(beto)).toEqual([]);
+  });
+
+  it('estadísticas: no cuentan sesiones de otro', async () => {
+    const ana = await entorno.registrar('Ana');
+    const beto = await entorno.registrar('Beto');
+    await ana.enviar('sesiones', { id: randomUUID(), versionConocida: 0, datos: sesionDePrueba() });
+    const contar = async (persona: UsuarioDePrueba) => {
+      const respuesta = await persona.pedir('/api/estadisticas?zona=America/Lima');
+      return ((await respuesta.json()) as RespuestaDeEstadisticas).sesiones;
+    };
+    expect([await contar(ana), await contar(beto)]).toEqual([1, 0]);
   });
 
   it('letras: no se puede guardar una letra en la libreta de otro', async () => {

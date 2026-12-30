@@ -3,6 +3,7 @@ import * as v from 'valibot';
 export const CODIGOS_DE_ERROR = [
   'credenciales_invalidas',
   'cuerpo_demasiado_grande',
+  'cuota_excedida',
   'datos_invalidos',
   'demasiados_intentos',
   'email_registrado',

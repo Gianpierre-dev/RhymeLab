@@ -8,6 +8,10 @@ interface DescripcionDeError {
 const ERRORES: Record<CodigoDeError, DescripcionDeError> = {
   credenciales_invalidas: { estado: 401, mensaje: 'El email o la contraseña no son correctos.' },
   cuerpo_demasiado_grande: { estado: 413, mensaje: 'La petición es demasiado grande.' },
+  cuota_excedida: {
+    estado: 409,
+    mensaje: 'Llegaste al máximo permitido. Elimina o revoca alguno para continuar.',
+  },
   datos_invalidos: { estado: 400, mensaje: 'Revisa los datos enviados.' },
   demasiados_intentos: {
     estado: 429,

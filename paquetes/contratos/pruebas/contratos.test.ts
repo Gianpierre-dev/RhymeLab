@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   esquemaDatosDeLetra,
   esquemaIngreso,
+  esquemaNuevoEnlace,
   esquemaRegistro,
   ESQUEMAS_DE_RECURSO,
   ID_DE_AJUSTES,
@@ -49,6 +50,21 @@ describe('datos de una letra', () => {
     ];
     expect(v.is(esquemaDatosDeLetra, { ...letra, acentosForzados })).toBe(true);
     expect(v.is(esquemaDatosDeLetra, { ...letra, texto: 'a\uD83C' })).toBe(false);
+  });
+});
+
+describe('fechas que envía el cliente', () => {
+  const leer = (venceEn: string) => v.safeParse(esquemaNuevoEnlace, { venceEn });
+
+  it('salen en UTC y con milisegundos, como las devuelve el servidor', () => {
+    expect(leer('2027-01-02T03:04:05-05:00').output).toEqual({ venceEn: '2027-01-02T08:04:05.000Z' });
+  });
+
+  it('fuera de rango o imposibles no fallan al convertirlas: se rechazan', () => {
+    for (const fecha of ['1999-12-31T23:59:59Z', '2100-01-01T00:00:00Z', '0000-01-01T00:00:00Z']) {
+      expect(leer(fecha).success, fecha).toBe(false);
+    }
+    expect(() => leer('2027-02-31T00:00:00Z')).not.toThrow();
   });
 });
 

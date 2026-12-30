@@ -1,8 +1,13 @@
 import type { MotivoDeRechazo } from '@rhymelab/contratos';
 import type { AccesoDeUsuario, Fila } from '../bd/acceso-de-usuario';
-import type { ajusteUsuario, letra, libreta } from '../bd/esquema';
+import type { ajusteUsuario, estimulo, letra, libreta, sesionEntrenamiento } from '../bd/esquema';
 
-export type TablaSincronizada = typeof ajusteUsuario | typeof letra | typeof libreta;
+export type TablaSincronizada =
+  | typeof ajusteUsuario
+  | typeof estimulo
+  | typeof letra
+  | typeof libreta
+  | typeof sesionEntrenamiento;
 
 /** Marcas que pone el servidor en cada guardado. */
 export interface MarcasDeGuardado {

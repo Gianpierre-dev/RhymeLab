@@ -20,6 +20,16 @@ export function limitesDeRimas(usuarioId: string): Limite[] {
   return [{ clave: `rimas:usuario:${usuarioId}`, maximo: 200, ventana: 5 * MINUTO }];
 }
 
+/** Alcanza para buscar mientras se escribe. */
+export function limitesDeBusqueda(usuarioId: string): Limite[] {
+  return [{ clave: `busqueda:usuario:${usuarioId}`, maximo: 300, ventana: 5 * MINUTO }];
+}
+
+/** Aperturas de enlaces compartidos, existan o no. */
+export function limitesDeLetraCompartida(ip: string): Limite[] {
+  return [{ clave: `letra-compartida:ip:${ip}`, maximo: 120, ventana: 5 * MINUTO }];
+}
+
 /** Quién intenta ingresar.El email llega normalizado por su esquema. */
 export interface OrigenDeIngreso {
   readonly email: string;

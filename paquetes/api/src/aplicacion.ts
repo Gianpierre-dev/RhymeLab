@@ -5,7 +5,11 @@ import { crearAutenticacion } from './autenticacion/better-auth';
 import { crearRutasDeAcceso } from './autenticacion/rutas';
 import { exigirSesion } from './autenticacion/sesion';
 import type { BaseDeDatos } from './bd/conexion';
+import { crearRutasDeBusqueda } from './busqueda/rutas';
+import { crearRutaPublica, crearRutasDeEnlaces } from './compartir/rutas';
 import type { ConfiguracionDeApp } from './configuracion';
+import { crearRutasDeEstadisticas } from './estadisticas/rutas';
+import { crearRutasDeHistorial } from './historial/rutas';
 import { crearRutasDeArchivos } from './http/archivos';
 import type { EntornoDeApp } from './http/entorno';
 import { ErrorDeApi } from './http/errores';
@@ -36,6 +40,11 @@ function crearApi(dependencias: Dependencias) {
   api.route('/', crearRutasDeAcceso(dependencias, autenticacion));
   api.route('/sincronizacion', crearRutasDeSincronizacion(dependencias.reloj));
   api.route('/rimas', crearRutasDeRimas(dependencias));
+  api.route('/letras', crearRutasDeHistorial(dependencias.reloj));
+  api.route('/', crearRutasDeEnlaces(dependencias.reloj));
+  api.route('/letra-compartida', crearRutaPublica(dependencias));
+  api.route('/busqueda', crearRutasDeBusqueda(dependencias));
+  api.route('/estadisticas', crearRutasDeEstadisticas(dependencias.reloj));
   // Cierra el prefijo: una ruta que no existe no debe acabar en los archivos de la app.
   api.all('/*', (c) => c.notFound());
   return api;

@@ -3,7 +3,9 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   foreignKey,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -121,6 +123,26 @@ export const letra = pgTable(
 function claveDeLetra() {
   return { usuarioId: uuid('usuario_id').notNull(), letraId: uuid('letra_id').notNull() };
 }
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * Palabras de cada letra, para buscarlas. Va aparte de `letra` para que leer una
+ * letra no traiga también su índice. La escribe `AccesoDeUsuario.indexarLetra`.
+ */
+export const letraBusqueda = pgTable(
+  'letra_busqueda',
+  { ...claveDeLetra(), palabras: tsvector('palabras').notNull() },
+  (t) => [
+    primaryKey({ name: 'letra_busqueda_pk', columns: [t.usuarioId, t.letraId] }),
+    foreignKey({
+      name: 'letra_busqueda_letra_fk',
+      columns: [t.usuarioId, t.letraId],
+      foreignColumns: [letra.usuarioId, letra.id],
+    }).onDelete('cascade'),
+    index('letra_busqueda_palabras_idx').using('gin', t.palabras),
+  ],
+);
 
 export const letraVersion = pgTable(
   'letra_version',

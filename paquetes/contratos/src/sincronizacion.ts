@@ -7,6 +7,7 @@ import {
   esquemaIdentificador,
   LIMITES,
 } from './comun';
+import { esquemaDatosDeEstimulo, esquemaDatosDeSesion } from './entrenamiento';
 import { esquemaDatosDeLetra } from './letra';
 import { esquemaDatosDeLibreta } from './libreta';
 
@@ -14,7 +15,7 @@ import { esquemaDatosDeLibreta } from './libreta';
  * Recursos sincronizables. Una letra apunta a su libreta, así que un cliente
  * envía primero `libretas` y después `letras`.
  */
-export const RECURSOS = ['libretas', 'letras', 'ajustes'] as const;
+export const RECURSOS = ['libretas', 'letras', 'ajustes', 'sesiones', 'estimulos'] as const;
 export type Recurso = (typeof RECURSOS)[number];
 
 export const MOTIVOS_DE_RECHAZO = [
@@ -114,6 +115,8 @@ export const ESQUEMAS_DE_RECURSO = {
     esquemaDatosDeAjuste,
     v.literal(ID_DE_AJUSTES, 'Los ajustes usan un identificador fijo.'),
   ),
+  sesiones: crearEsquemas(esquemaDatosDeSesion, esquemaIdentificador),
+  estimulos: crearEsquemas(esquemaDatosDeEstimulo, esquemaIdentificador),
 };
 
 /** Parámetros de `GET /api/sincronizacion/:recurso`. */

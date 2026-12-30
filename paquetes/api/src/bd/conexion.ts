@@ -12,6 +12,12 @@ interface OpcionesDeConexion {
 }
 
 export function conectar({ url, conexiones }: OpcionesDeConexion) {
-  const cliente = postgres(url, { max: conexiones, idle_timeout: 60, connect_timeout: 10 });
+  const cliente = postgres(url, {
+    max: conexiones,
+    idle_timeout: 60,
+    connect_timeout: 10,
+    // Por defecto van a la consola, y un aviso de búsqueda puede repetir lo que se buscó.
+    onnotice: () => {},
+  });
   return { bd: drizzle(cliente, { schema: esquema }), cerrar: () => cliente.end({ timeout: 5 }) };
 }

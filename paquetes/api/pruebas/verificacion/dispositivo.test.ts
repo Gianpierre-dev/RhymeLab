@@ -107,7 +107,8 @@ describe('firma', () => {
       expect((await ingresar(ana.email, CONTRASENA, { cookie })).status).toBe(429);
     }
     await otro.cerrar();
-  });
+    // Crea una segunda base con todas las migraciones y agota los 50 intentos de la cuenta.
+  }, 30_000);
 
   it('cada forma malformada se ignora sin fallar', async () => {
     const ana = await entorno.registrar();

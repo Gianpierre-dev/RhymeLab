@@ -7,7 +7,7 @@ import type { EntornoDeApp } from '../http/entorno';
 import { leerCuerpo, limitarCuerpo } from '../http/entrada';
 import { ErrorDeApi } from '../http/errores';
 import { conCausa, type Autenticacion } from './better-auth';
-import { claveDeIp, ipDelCliente } from './direccion-ip';
+import { origenDeLaPeticion } from './direccion-ip';
 import { DispositivosReconocidos } from './dispositivo';
 import { ControlDeIntentos, limitesDeIngreso, limitesDeRegistro } from './limite-de-intentos';
 import { copiarCookies } from './sesion';
@@ -60,10 +60,7 @@ export function crearRutasDeAcceso(
   const dispositivos = new DispositivosReconocidos(configuracion, reloj);
   const { cabeceraIp } = configuracion;
 
-  function ipDe(c: Context<EntornoDeApp>): string {
-    const cabecera = cabeceraIp === '' ? undefined : c.req.header(cabeceraIp);
-    return claveDeIp(ipDelCliente(cabecera, c.env.ipConexion));
-  }
+  const ipDe = (c: Context<EntornoDeApp>) => origenDeLaPeticion(c, cabeceraIp);
 
   return new Hono<EntornoDeApp>()
     .post('/registro', limitarCuerpo(TAMANO_MAXIMO), async (c) => {

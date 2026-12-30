@@ -1,14 +1,16 @@
 import { CUOTAS, type DatosDeLetra } from '@rhymelab/contratos';
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
 import {
   acentoForzado,
+  enlaceCompartido,
   letra,
   letraVersion,
   libreta,
   rimaManual,
   rimaManualRango,
 } from '../bd/esquema';
+import { normalizar } from '../busqueda/normalizar';
 import { agruparPor, marcasDeFila, type Almacen, type MarcasDeGuardado } from './almacen';
 
 const MINIMO_ENTRE_VERSIONES = 5 * 60_000;
@@ -106,6 +108,14 @@ export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
     }
     await reemplazarCorrecciones(acceso, id, datos);
     await guardarVersion(acceso, id, datos, marcas);
+    await acceso.indexarLetra(id, normalizar(titulo), normalizar(texto));
+  },
+
+  /** Recuperar una letra eliminada no debe volver a publicarla. */
+  alEliminar(acceso, id, ahora) {
+    const { letraId, revocadoEn } = enlaceCompartido;
+    const activos = sql`${eq(letraId, id)} and ${isNull(revocadoEn)}`;
+    return acceso.actualizar(enlaceCompartido, { revocadoEn: ahora }, activos);
   },
 
   async revisar(acceso, { libretaId, texto }) {
