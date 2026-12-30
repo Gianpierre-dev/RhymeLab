@@ -1,11 +1,13 @@
 import { redo, redoDepth, undo, undoDepth } from '@codemirror/commands';
-import type { EditorState } from '@codemirror/state';
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import {
   crearDiccionarioEnMemoria,
   type DiccionarioPronunciacion,
   type OpcionesAnalisis,
   type PalabraPronunciada,
+  type Rango,
+  type ClavesDeRima,
 } from '@rhymelab/motor';
 import urlDelIndice from '@rhymelab/datos/generado/ingles.idx?url';
 import urlDelTexto from '@rhymelab/datos/generado/ingles.txt?url';
@@ -22,6 +24,7 @@ import {
   opcionesVigentes,
   type Configuracion,
 } from './editor/estado';
+import { actualizarLetra, insertarReemplazo } from './editor/transacciones';
 import { AJUSTES_INICIALES, opcionesDeAnalisis, type Ajustes } from './logica/ajustes';
 import {
   acentoDe,
@@ -37,6 +40,7 @@ import {
 import { cargarDiccionario } from './logica/diccionario';
 import { detallarPalabra, type DetalleDePalabra } from './logica/palabra';
 import { agregarPronunciacion, quitarPronunciacion } from './logica/pronunciacion';
+import { clavesDelTramo, insercionDe, tramoPorConsultar } from './logica/sugerencias';
 import { VISTA_INICIAL, type Vista } from './logica/vista';
 
 export type EstadoDelIngles =
@@ -72,6 +76,8 @@ export class Estudio {
   #pronunciaciones = $state.raw<readonly PalabraPronunciada[]>([]);
   #lineaSenalada = $state.raw<number | null>(null);
   #editor: EditorView | null = null;
+  /** Lo que se está cambiando no lo escribió el usuario: no hay que guardarlo. */
+  #recibiendo = false;
 
   // El motor reconoce un diccionario por identidad: solo cambia si cambian sus palabras.
   readonly #diccionarioUsuario = $derived(
@@ -117,6 +123,15 @@ export class Estudio {
   readonly versoActivo = $derived(this.analizada.analisis.versos[this.#lineaActiva]);
   readonly filaActiva = $derived(this.analizada.filas[this.#lineaActiva] ?? null);
 
+  readonly #seleccion = $derived.by(() => {
+    const { from, to } = this.#estado.selection.main;
+    return { inicio: from, fin: to };
+  });
+  /** De qué se buscarían rimas ahora: lo seleccionado o la palabra bajo el cursor. */
+  readonly tramoDeRima = $derived(
+    tramoPorConsultar(this.texto, this.analizada.analisis.versos, this.#seleccion, this.palabra),
+  );
+
   readonly puedeMarcar = $derived(sePuedeMarcar(this.#estado.doc.toString(), this.fragmentos));
   readonly #alcanceDeQuitar = $derived(
     this.fragmentos.length > 0
@@ -142,6 +157,49 @@ export class Estudio {
     this.#editor?.setState(this.#estado);
   }
 
+  get estado(): EditorState {
+    return this.#estado;
+  }
+
+  get pronunciaciones(): readonly PalabraPronunciada[] {
+    return this.#pronunciaciones;
+  }
+
+  /** Muestra lo que llegó de otro dispositivo sin mover el cursor ni volver a guardarlo. */
+  recibirLetra(texto: string, correcciones: Correcciones): void {
+    const cambio = actualizarLetra(this.#estado, texto, correcciones);
+    if (cambio === null) return;
+    this.#recibiendo = true;
+    try {
+      this.#cambiar(cambio);
+    } finally {
+      this.#recibiendo = false;
+    }
+  }
+
+  recibirPronunciaciones(pronunciaciones: readonly PalabraPronunciada[]): void {
+    this.#pronunciaciones = pronunciaciones;
+  }
+
+  #cambiar(cambio: TransactionSpec): void {
+    if (this.#editor !== null) this.#editor.dispatch(cambio);
+    else this.#estado = this.#estado.update(cambio).state;
+  }
+
+  clavesDe(tramo: Rango): ClavesDeRima | null {
+    const { versos } = this.analizada.analisis;
+    return clavesDelTramo(this.texto, versos, tramo, opcionesVigentes(this.#estado));
+  }
+
+  /** `consultada` es la palabra de la que se buscaron rimas: si el cursor sigue en ella, la reemplaza. */
+  insertarSugerencia(sugerencia: string, consultada: string): void {
+    const { texto, palabra } = this;
+    const lugar = { texto, seleccion: this.#seleccion, palabra, consultada };
+    this.#cambiar(insertarReemplazo(insercionDe(lugar, sugerencia)));
+    this.aviso = `Insertada: ${sugerencia}`;
+    this.enfocar();
+  }
+
   #crearEstado(texto: string, correcciones: Correcciones): EditorState {
     const avisos = {
       alCambiar: (estado: EditorState) => this.#recibir(estado),
@@ -154,6 +212,7 @@ export class Estudio {
     const previo = this.#estado;
     this.#estado = estado;
     const seCorrigio = previo.field(campoCorrecciones) !== estado.field(campoCorrecciones);
+    if (this.#recibiendo) return;
     if (previo.doc !== estado.doc || seCorrigio) this.oyente?.alEditar(estado);
   }
 

@@ -31,7 +31,8 @@ function mover<R extends Rango>(rango: R, distancia: number): R {
   return { ...rango, inicio: rango.inicio + distancia, fin: rango.fin + distancia };
 }
 
-function acentosDelVerso(
+/** Los que caen en un verso, contados desde su inicio. */
+export function acentosDelVerso(
   acentos: readonly AcentoForzado[],
   verso: VersoAnalizado,
 ): AcentoForzado[] {

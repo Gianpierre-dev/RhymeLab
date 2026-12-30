@@ -1,4 +1,13 @@
-import type { Cambio, DatosDeAjuste, DatosDeLetra, DatosDeLibreta } from '@rhymelab/contratos';
+import type {
+  Cambio,
+  DatosDeAjuste,
+  DatosDeLetra,
+  DatosDeLibreta,
+  MotivoDeRechazo,
+  RegistroSincronizado,
+  RespuestaDeTraida,
+  ResultadoDeCambio,
+} from '@rhymelab/contratos';
 import type { Compas } from '@rhymelab/ritmo';
 import type { PreferenciasDeGrabacion } from '../logica/preferencias-de-grabacion';
 import type { AjustesDeRitmo } from '../logica/transporte';
@@ -75,8 +84,11 @@ export interface DatosPorRecurso {
   readonly sesiones: DatosDeSesion;
   readonly tomas: DatosDeToma;
 }
-/** Los tres primeros ya se sincronizan con la API; los demás esperan su ruta. */
 export type RecursoLocal = keyof DatosPorRecurso;
+
+/** Los que se sincronizan con la API, en el orden en que se envían: una letra necesita su libreta. */
+export const RECURSOS_SINCRONIZADOS = ['libretas', 'letras', 'ajustes'] as const;
+export type RecursoSincronizado = (typeof RECURSOS_SINCRONIZADOS)[number];
 
 export interface RegistroLocal<TDatos> {
   readonly id: string;
@@ -132,6 +144,76 @@ export interface ColaDeCambios {
   confirmar(idCambio: string, version: number): Promise<void>;
 }
 
+/** Por qué un cambio espera sin enviarse. */
+export type MotivoDeEspera = MotivoDeRechazo | 'datos_rechazados';
+
+/** Un resultado con sus registros enteros, sin `datosOmitidos`. */
+export type ResultadoCompleto<TDatos> =
+  | Extract<
+      ResultadoDeCambio<TDatos>,
+      { readonly estado: 'aplicado' | 'inexistente' | 'rechazado' }
+    >
+  | {
+      readonly idCambio: string;
+      readonly id: string;
+      readonly estado: 'conflicto';
+      readonly actual: RegistroSincronizado<TDatos>;
+    }
+  | {
+      readonly idCambio: string;
+      readonly id: string;
+      readonly estado: 'copia_en_conflicto';
+      readonly copia: RegistroSincronizado<TDatos>;
+      readonly actual: RegistroSincronizado<TDatos>;
+    };
+
+interface NovedadDe<R extends RecursoSincronizado> {
+  readonly recurso: R;
+  readonly id: string;
+  /** Lo que había aquí, o `null` si no había nada. */
+  readonly previos: DatosPorRecurso[R] | null;
+  /** Lo que quedó, o `null` si se eliminó. */
+  readonly datos: DatosPorRecurso[R] | null;
+  /** Lo escrito aquí pasó a esta copia en conflicto. */
+  readonly copiaId?: string;
+  /** Se había borrado aquí, pero cambió en otro dispositivo y se conserva. */
+  readonly recuperado?: true;
+  /** Deja el registro como si no hubiera llegado nada: el próximo envío dará conflicto. */
+  readonly deshacer: () => Promise<void>;
+}
+
+/** Un registro que escribió la sincronización, no el usuario. */
+export type Novedad = { [R in RecursoSincronizado]: NovedadDe<R> }[RecursoSincronizado];
+
+export interface ResumenDePendientes {
+  /** Registros con cambios sin subir, incluidos los detenidos. */
+  readonly pendientes: number;
+  readonly detenidos: number;
+}
+
+/** Lo que solo usa el cliente de sincronización. Nada de esto marca registros como pendientes. */
+export interface Sincronia {
+  /** Desde dónde seguir leyendo; 0 si nunca se leyó. */
+  leerCursor(recurso: RecursoSincronizado): Promise<number>;
+  /**
+   * Escribe una página leída del servidor y su cursor, todo junto. Un registro con cambios
+   * locales no se toca: al enviarlos, el servidor informará el conflicto.
+   */
+  aplicar<R extends RecursoSincronizado>(
+    recurso: R,
+    pagina: Pick<RespuestaDeTraida<DatosPorRecurso[R]>, 'registros' | 'cursor'>,
+  ): Promise<Novedad[]>;
+  /** Actúa según lo que el servidor respondió a un cambio enviado. */
+  resolver<R extends RecursoSincronizado>(
+    recurso: R,
+    resultado: ResultadoCompleto<DatosPorRecurso[R]>,
+  ): Promise<Novedad[]>;
+  /** El cambio no se vuelve a entregar hasta que su registro cambie o se llame a `liberar`. */
+  detener(idCambio: string, motivo: MotivoDeEspera): Promise<void>;
+  liberar(): Promise<void>;
+  resumir(): Promise<ResumenDePendientes>;
+}
+
 export interface Almacen {
   readonly libretas: Coleccion<DatosDeLibreta>;
   readonly letras: Coleccion<DatosDeLetra>;
@@ -140,9 +222,12 @@ export interface Almacen {
   readonly sesiones: Coleccion<DatosDeSesion>;
   readonly tomas: Coleccion<DatosDeToma>;
   readonly cambios: ColaDeCambios;
+  readonly sincronia: Sincronia;
   /** Nunca se guardó una libreta, ni siquiera una ya eliminada. */
   estaPorEstrenar(): Promise<boolean>;
   leerDispositivo(): Promise<EstadoDelDispositivo>;
   recordar(cambios: Partial<EstadoDelDispositivo>): Promise<void>;
+  /** Quita todos los registros y la cola, ya pasados a otra base. Queda lo propio del dispositivo. */
+  vaciar(): Promise<void>;
   cerrar(): void;
 }

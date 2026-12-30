@@ -1,12 +1,18 @@
 import type { EditorState } from '@codemirror/state';
-import { ID_DE_AJUSTES } from '@rhymelab/contratos';
+import { ID_DE_AJUSTES, type DatosDeAjuste, type DatosDeLibreta } from '@rhymelab/contratos';
 import type { PalabraPronunciada } from '@rhymelab/motor';
-import { abrirAlmacen } from './almacen/almacen-indexeddb';
+import { abrirAlmacen, nombreDeLaBase } from './almacen/almacen-indexeddb';
 import { aplicarEscritura, type Escritura } from './almacen/escrituras';
+import { fusionarAjustes, fusionarLibretas, sonIguales } from './almacen/fusion';
 import { GuardadoConEspera, type EstadoDeGuardado } from './almacen/guardado';
 import { motivoDe } from './almacen/motivo';
-import { apartarEscrituras, rescatarEscrituras, type Deposito } from './almacen/rescate';
-import type { Almacen } from './almacen/tipos';
+import {
+  apartarEscrituras,
+  depositoDelNavegador,
+  rescatarEscrituras,
+} from './almacen/rescate';
+import type { Almacen, Novedad } from './almacen/tipos';
+import { letraDeEstreno, LIBRETA_DE_ESTRENO } from './cuenta/estreno';
 import { campoCorrecciones } from './editor/estado';
 import type { Estudio, OyenteDeEstudio } from './estudio.svelte';
 import type { Ajustes } from './logica/ajustes';
@@ -31,19 +37,19 @@ export interface ResumenDeLetra {
   readonly id: string;
   readonly libretaId: string;
   readonly titulo: string;
+  /** Lo que se escribió aquí mientras la original cambiaba en otro dispositivo. */
+  readonly esCopia: boolean;
+}
+
+/** Algo que hizo la sincronización y conviene saber, sin interrumpir. */
+export interface AvisoDeNovedad {
+  readonly texto: string;
+  /** Letra que conviene poder abrir desde el aviso. */
+  readonly verLetra?: { readonly id: string; readonly etiqueta: string };
 }
 
 const ESPERA = 600;
 const ESPERA_MAXIMA = 4_000;
-
-/** Con las cookies bloqueadas, hasta mirar `localStorage` falla. */
-function depositoDelNavegador(): Deposito | null {
-  try {
-    return localStorage;
-  } catch {
-    return null;
-  }
-}
 
 const enOrden = (uno: string, otro: string) =>
   uno.localeCompare(otro, 'es', { numeric: true, sensitivity: 'base' });
@@ -59,6 +65,7 @@ export class CopiaLocal implements OyenteDeEstudio {
   error = $state('');
   /** Resultado de la última acción, para lectores de pantalla. */
   aviso = $state('');
+  novedad = $state.raw<AvisoDeNovedad | null>(null);
 
   readonly letraAbierta = $derived(this.letras.find(({ id }) => id === this.idAbierta));
   readonly libretaAbierta = $derived(
@@ -68,8 +75,11 @@ export class CopiaLocal implements OyenteDeEstudio {
   /** Se cumple cuando ya se recuperó todo, o se supo que no se puede. */
   readonly iniciada: Promise<void>;
   almacen: Almacen | null = null;
+  /** Se guardó algo que escribió el usuario. */
+  alGuardar: () => void = () => {};
 
   readonly #estudio: Estudio;
+  readonly #cuentaId: string | null;
   readonly #deposito = depositoDelNavegador();
   readonly #pestana = crypto.randomUUID();
   readonly #escrituras = new GuardadoConEspera<Escritura>({
@@ -78,15 +88,20 @@ export class CopiaLocal implements OyenteDeEstudio {
     escribir: async (escritura) => {
       if (this.almacen !== null) await aplicarEscritura(this.almacen, escritura);
     },
-    alCambiar: (estado) => (this.guardado = estado),
+    alCambiar: (estado) => {
+      this.guardado = estado;
+      if (estado.fase === 'guardado') this.alGuardar();
+    },
   });
   #ajustesGuardados: Ajustes;
   #vistaGuardada: Vista;
   /** Para que, al abrir dos letras seguidas, gane la última. */
   #ultimaApertura = 0;
 
-  constructor(estudio: Estudio) {
+  /** `cuentaId` decide qué base se abre; `null` es la de quien no tiene cuenta. */
+  constructor(estudio: Estudio, cuentaId: string | null) {
     this.#estudio = estudio;
+    this.#cuentaId = cuentaId;
     this.#ajustesGuardados = estudio.ajustes;
     this.#vistaGuardada = estudio.vista;
     this.iniciada = this.#iniciar();
@@ -95,12 +110,16 @@ export class CopiaLocal implements OyenteDeEstudio {
   async #iniciar(): Promise<void> {
     try {
       const almacen = await abrirAlmacen({
+        nombre: nombreDeLaBase(this.#cuentaId),
         alEncontrarDano: (recurso, id, motivo) =>
           console.warn(`Se omitió un registro dañado de ${recurso} (${id}): ${motivo}`),
       });
       this.almacen = almacen;
-      if (this.#deposito !== null) await rescatarEscrituras(this.#deposito, almacen);
-      if (await almacen.estaPorEstrenar()) await this.#estrenar(almacen);
+      if (this.#deposito !== null) {
+        await rescatarEscrituras(this.#deposito, almacen, this.#cuentaId);
+      }
+      // En una cuenta, antes hay que ver qué trae.
+      if (this.#cuentaId === null) await this.#estrenar(almacen);
       const { letraAbierta, vista } = await almacen.leerDispositivo();
       await this.#recuperarAjustes(almacen, vista);
       await this.#actualizarListas(almacen);
@@ -120,14 +139,10 @@ export class CopiaLocal implements OyenteDeEstudio {
   }
 
   async #estrenar(almacen: Almacen): Promise<void> {
+    if (!(await almacen.estaPorEstrenar())) return;
     const libretaId = crypto.randomUUID();
-    await almacen.libretas.guardar(libretaId, { nombre: 'Mi libreta', pronunciaciones: [] });
-    await almacen.letras.guardar(crypto.randomUUID(), {
-      libretaId,
-      titulo: 'Letra de ejemplo',
-      copiaDe: null,
-      ...contenidoDeLetra(LETRA_DE_EJEMPLO, SIN_CORRECCIONES),
-    });
+    await almacen.libretas.guardar(libretaId, LIBRETA_DE_ESTRENO);
+    await almacen.letras.guardar(crypto.randomUUID(), letraDeEstreno(libretaId));
   }
 
   async #recuperarAjustes(almacen: Almacen, vista: unknown): Promise<void> {
@@ -145,7 +160,12 @@ export class CopiaLocal implements OyenteDeEstudio {
       .map(({ id, datos: { nombre } }) => ({ id, nombre }))
       .toSorted((una, otra) => enOrden(una.nombre, otra.nombre));
     this.letras = letras
-      .map(({ id, datos: { libretaId, titulo } }) => ({ id, libretaId, titulo }))
+      .map(({ id, datos: { libretaId, titulo, copiaDe } }) => ({
+        id,
+        libretaId,
+        titulo,
+        esCopia: copiaDe !== null,
+      }))
       .toSorted((una, otra) => enOrden(una.titulo, otra.titulo));
   }
 
@@ -229,7 +249,13 @@ export class CopiaLocal implements OyenteDeEstudio {
     const deposito = this.#deposito;
     if (deposito === null) return;
     const apartar = () =>
-      apartarEscrituras(deposito, this.#pestana, this.#escrituras.pendientes, Date.now());
+      apartarEscrituras(
+        deposito,
+        this.#pestana,
+        this.#escrituras.pendientes,
+        Date.now(),
+        this.#cuentaId,
+      );
     apartar();
     if (this.#escrituras.pendientes.length > 0) void this.#escrituras.vaciar().then(apartar);
   }
@@ -241,13 +267,31 @@ export class CopiaLocal implements OyenteDeEstudio {
   /** Devuelve si la letra quedó abierta. */
   async abrir(id: string): Promise<boolean> {
     if (id === this.idAbierta) return true;
-    return this.#intentar('No se pudo abrir la letra.', async () => {
-      await this.#escrituras.vaciar();
-      if (this.guardado.fase === 'error') {
-        throw new Error('Hay cambios sin guardar en la letra actual.');
-      }
-      if (!(await this.#mostrar(id))) throw new Error('No se puede leer esa letra.');
-      this.aviso = `Letra abierta: ${this.letraAbierta?.titulo ?? ''}`;
+    return this.#intentar('No se pudo abrir la letra.', () =>
+      this.#escrituras.enExclusiva(async () => {
+        this.#exigirGuardado();
+        if (!(await this.#mostrar(id))) throw new Error('No se puede leer esa letra.');
+        this.aviso = `Letra abierta: ${this.letraAbierta?.titulo ?? ''}`;
+      }),
+    );
+  }
+
+  #exigirGuardado(): void {
+    if (this.guardado.fase === 'error') {
+      throw new Error('Hay cambios sin guardar en la letra actual.');
+    }
+  }
+
+  /** Falla si algo no se pudo guardar. */
+  guardarTodo(): Promise<void> {
+    return this.conTodoGuardado(() => Promise.resolve());
+  }
+
+  /** Corre la tarea con todo escrito y sin que nada se escriba mientras tanto. */
+  conTodoGuardado(tarea: (almacen: Almacen) => Promise<void>): Promise<void> {
+    return this.#escrituras.enExclusiva(async () => {
+      this.#exigirGuardado();
+      if (this.almacen !== null) await tarea(this.almacen);
     });
   }
 
@@ -278,7 +322,12 @@ export class CopiaLocal implements OyenteDeEstudio {
 
   renombrarLetra(id: string, titulo: string): Promise<boolean> {
     return this.#cambiarLista('No se pudo renombrar la letra.', 'Letra renombrada', (almacen) =>
-      almacen.letras.modificar(id, (datos) => ({ ...datos, titulo })),
+      almacen.letras.modificar(id, (datos) => ({
+        ...datos,
+        titulo,
+        // Con título propio deja de ser una copia en conflicto: el usuario ya decidió qué es.
+        copiaDe: null,
+      })),
     );
   }
 
@@ -303,12 +352,155 @@ export class CopiaLocal implements OyenteDeEstudio {
     return this.#intentar(fallo, async () => {
       const { almacen, libretaAbierta } = this;
       if (almacen === null) throw new Error('La copia local no está disponible.');
-      await cambiar(almacen);
-      await this.#actualizarListas(almacen);
-      const seBorroLaAbierta = this.idAbierta !== null && this.letraAbierta === undefined;
-      if (seBorroLaAbierta) await this.#abrirAlguna(undefined, libretaAbierta?.id);
+      await this.#escrituras.enExclusiva(async () => {
+        await cambiar(almacen);
+        await this.#ponerListasAlDia(almacen, libretaAbierta?.id);
+      });
       this.aviso = aviso;
+      this.alGuardar();
     });
+  }
+
+  async #ponerListasAlDia(almacen: Almacen, libretaId?: string): Promise<void> {
+    await this.#actualizarListas(almacen);
+    if (this.idAbierta !== null && this.letraAbierta === undefined) {
+      await this.#abrirAlguna(undefined, libretaId);
+    }
+  }
+
+  /**
+   * Corre una escritura de la sincronización y muestra lo que trajo. Devuelve si trajo algo.
+   * El editor no espera: si el usuario escribe justo en ese momento, vale lo que escribió.
+   */
+  recibir(tarea: () => Promise<readonly Novedad[]>): Promise<boolean> {
+    return this.#escrituras.enExclusiva(async () => {
+      const novedades = await tarea();
+      const { almacen, libretaAbierta } = this;
+      if (almacen === null || novedades.length === 0) return false;
+      for (const novedad of novedades) await this.#incorporar(novedad);
+      await this.#ponerListasAlDia(almacen, libretaAbierta?.id);
+      if (this.idAbierta === null && this.letras.length > 0) {
+        const { letraAbierta } = await almacen.leerDispositivo();
+        await this.#abrirAlguna(letraAbierta);
+      }
+      return true;
+    });
+  }
+
+  /** Otra pestaña escribió en la base lo que llegó del servidor. */
+  refrescar(): Promise<void> {
+    return this.#escrituras.enExclusiva(async () => {
+      const { almacen, libretaAbierta, idAbierta } = this;
+      if (almacen === null) return;
+      await this.#ponerListasAlDia(almacen, libretaAbierta?.id);
+      if (idAbierta === null || idAbierta !== this.idAbierta) return;
+      const letra = await almacen.letras.leer(idAbierta);
+      const libreta = letra && (await almacen.libretas.leer(letra.datos.libretaId));
+      if (letra === undefined || this.#escrituras.tienePendiente(`letra ${idAbierta}`)) return;
+      this.#estudio.recibirLetra(letra.datos.texto, correccionesDe(letra.datos));
+      if (libreta !== undefined && !this.#escrituras.tienePendiente(`libreta ${libreta.id}`)) {
+        this.#recibirPronunciaciones(libreta.datos.pronunciaciones);
+      }
+    });
+  }
+
+  /** La cuenta no tenía nada: se empieza con la letra de ejemplo, como sin cuenta. */
+  async estrenarSiHaceFalta(): Promise<void> {
+    if (this.letras.length > 0 || this.libretas.length > 0) return;
+    await this.#escrituras.enExclusiva(async () => {
+      const { almacen } = this;
+      if (almacen === null || !(await almacen.estaPorEstrenar())) return;
+      await this.#estrenar(almacen);
+      await this.#actualizarListas(almacen);
+      await this.#abrirAlguna();
+      this.alGuardar();
+    });
+  }
+
+  async #incorporar(novedad: Novedad): Promise<void> {
+    switch (novedad.recurso) {
+      case 'letras':
+        return this.#incorporarLetra(novedad);
+      case 'libretas':
+        return this.#incorporarLibreta(novedad);
+      case 'ajustes':
+        if (novedad.datos !== null) this.#incorporarAjustes(novedad.previos, novedad.datos);
+    }
+  }
+
+  async #incorporarLetra(novedad: Extract<Novedad, { recurso: 'letras' }>): Promise<void> {
+    const { id, datos, previos, copiaId } = novedad;
+    const clave = `letra ${id}`;
+    const estaAbierta = id === this.idAbierta;
+    if (copiaId !== undefined) {
+      if (estaAbierta) await this.#seguirEnLaCopia(clave, copiaId);
+      const titulo = previos?.titulo ?? datos?.titulo ?? '';
+      this.novedad = {
+        texto: `«${titulo}» también cambió en otro dispositivo. Lo que escribiste aquí se conserva en una copia.`,
+        ...(datos !== null && { verLetra: { id, etiqueta: 'Ver la otra versión' } }),
+      };
+      return;
+    }
+    if (this.#escrituras.tienePendiente(clave)) {
+      await novedad.deshacer();
+      return;
+    }
+    if (novedad.recuperado) {
+      this.novedad = {
+        texto: `Borraste «${datos?.titulo ?? ''}», pero cambió en otro dispositivo y se conservó.`,
+        verLetra: { id, etiqueta: 'Abrirla' },
+      };
+      return;
+    }
+    if (!estaAbierta) return;
+    if (datos !== null) {
+      this.#estudio.recibirLetra(datos.texto, correccionesDe(datos));
+      return;
+    }
+    this.novedad = { texto: `«${previos?.titulo ?? ''}» se borró en otro dispositivo.` };
+  }
+
+  /** El editor no se toca: lo que se ve ahora pertenece a la copia. */
+  async #seguirEnLaCopia(clave: string, copiaId: string): Promise<void> {
+    this.idAbierta = copiaId;
+    if (this.#escrituras.tienePendiente(clave)) {
+      this.#escrituras.descartar(clave);
+      this.alEditar(this.#estudio.estado);
+    }
+    await this.almacen?.recordar({ letraAbierta: copiaId });
+  }
+
+  #incorporarLibreta({ id, datos, previos }: Extract<Novedad, { recurso: 'libretas' }>): void {
+    if (datos === null || id !== this.libretaAbierta?.id) return;
+    if (!this.#escrituras.tienePendiente(`libreta ${id}`)) {
+      this.#recibirPronunciaciones(datos.pronunciaciones);
+      return;
+    }
+    const pronunciaciones = datosDePronunciaciones(this.#estudio.pronunciaciones);
+    const local: DatosDeLibreta = { ...(previos ?? datos), pronunciaciones };
+    const fusion = fusionarLibretas({ base: previos ?? undefined, local, remoto: datos });
+    this.#recibirPronunciaciones(fusion.pronunciaciones);
+    this.alPronunciar(this.#estudio.pronunciaciones);
+  }
+
+  /** El motor reconoce un diccionario por identidad: sin cambios, conviene dejar el que hay. */
+  #recibirPronunciaciones(nuevas: DatosDeLibreta['pronunciaciones']): void {
+    const actuales = datosDePronunciaciones(this.#estudio.pronunciaciones);
+    if (!sonIguales(actuales, nuevas)) this.#estudio.recibirPronunciaciones(nuevas);
+  }
+
+  #incorporarAjustes(previos: DatosDeAjuste | null, datos: DatosDeAjuste): void {
+    const guardados = ajustesDeDatos(datos);
+    if (!this.#escrituras.tienePendiente('ajustes')) {
+      this.#ajustesGuardados = guardados;
+      this.#estudio.ajustes = guardados;
+      return;
+    }
+    const local = datosDeAjustes(this.#estudio.ajustes);
+    // Distintos de los guardados: `anotarAjustes` los guardará.
+    this.#estudio.ajustes = ajustesDeDatos(
+      fusionarAjustes({ base: previos ?? local, local, remoto: datos }),
+    );
   }
 
   async #intentar(fallo: string, tarea: () => Promise<void>): Promise<boolean> {

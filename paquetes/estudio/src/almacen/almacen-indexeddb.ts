@@ -1,5 +1,16 @@
 import { LIMITES, type Cambio } from '@rhymelab/contratos';
 import { abrirBase, enTransaccion, esperar } from './base';
+import {
+  borrarLetrasDe,
+  borrarTomasDe,
+  buscarCambio,
+  confirmarCambio,
+  escribir,
+  leerFila,
+  type Fila,
+  type FilaDeCambio,
+} from './filas';
+import { SincroniaLocal } from './sincronia';
 import type {
   Almacen,
   Coleccion,
@@ -8,74 +19,17 @@ import type {
   EstadoDelDispositivo,
   RecursoLocal,
   RegistroLocal,
+  Sincronia,
 } from './tipos';
 import { VALIDADORES } from './validacion';
 
 const NOMBRE_DE_LA_BASE = 'rhymelab';
+const TODOS_LOS_RECURSOS = Object.keys(VALIDADORES) as RecursoLocal[];
 const CLAVE_DEL_DISPOSITIVO = 'estado';
-
-/** Un registro tal como está en la base: sus datos pueden no ser lo que dicen. */
-interface Fila {
-  readonly id: string;
-  readonly version: number;
-  readonly pendiente: boolean;
-  readonly eliminado: boolean;
-  readonly actualizadoEn: string;
-  readonly datos?: unknown;
-}
-
-interface FilaDeCambio {
-  readonly orden: number;
-  readonly idCambio: string;
-  readonly recurso: RecursoLocal;
-  readonly id: string;
-  /** Lo que se entregó para enviar; `null` mientras nadie lo tomó. */
-  readonly envio: Cambio<unknown> | null;
-}
 
 export interface OpcionesDelAlmacen {
   readonly nombre?: string;
   readonly alEncontrarDano?: (recurso: RecursoLocal, id: string, motivo: string) => void;
-}
-
-const leerFila = (transaccion: IDBTransaction, recurso: RecursoLocal, id: string) =>
-  esperar(transaccion.objectStore(recurso).get(id) as IDBRequest<Fila | undefined>);
-
-const cambiosDe = (transaccion: IDBTransaction, recurso: RecursoLocal, id: string) =>
-  esperar(
-    transaccion.objectStore('cambios').index('porRegistro').getAll([recurso, id]) as IDBRequest<
-      FilaDeCambio[]
-    >,
-  );
-
-/** Escribe el registro y su cambio. `datos` ausente lo deja eliminado. */
-async function escribir(
-  transaccion: IDBTransaction,
-  recurso: RecursoLocal,
-  id: string,
-  previa: Fila | undefined,
-  datos?: unknown,
-): Promise<void> {
-  const eliminado = datos === undefined;
-  const fila: Fila = {
-    id,
-    version: previa?.version ?? 0,
-    pendiente: true,
-    eliminado,
-    actualizadoEn: new Date().toISOString(),
-    ...(!eliminado && { datos }),
-  };
-  await esperar(transaccion.objectStore(recurso).put(fila));
-
-  const anotados = await cambiosDe(transaccion, recurso, id);
-  if (anotados.some(({ envio }) => envio === null)) return;
-  const cambio: Omit<FilaDeCambio, 'orden'> = {
-    idCambio: crypto.randomUUID(),
-    recurso,
-    id,
-    envio: null,
-  };
-  await esperar(transaccion.objectStore('cambios').add(cambio));
 }
 
 class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurso[R]> {
@@ -160,23 +114,6 @@ class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurs
   }
 }
 
-async function borrarLetrasDe(transaccion: IDBTransaction, libretaId: string): Promise<void> {
-  const letras = await esperar(
-    transaccion.objectStore('letras').index('porLibreta').getAll(libretaId) as IDBRequest<Fila[]>,
-  );
-  for (const letra of letras) {
-    await escribir(transaccion, 'letras', letra.id, letra);
-    await borrarTomasDe(transaccion, letra.id);
-  }
-}
-
-async function borrarTomasDe(transaccion: IDBTransaction, letraId: string): Promise<void> {
-  const tomas = await esperar(
-    transaccion.objectStore('tomas').index('porLetra').getAll(letraId) as IDBRequest<Fila[]>,
-  );
-  for (const toma of tomas) await escribir(transaccion, 'tomas', toma.id, toma);
-}
-
 /** Congela lo que hay ahora en el registro. `undefined` si está dañado: el servidor lo rechazaría. */
 function prepararEnvio({ idCambio, recurso, id }: FilaDeCambio, fila: Fila | undefined) {
   if (fila === undefined) return undefined;
@@ -210,6 +147,7 @@ class ColaLocal implements ColaDeCambios {
         // El segundo cambio de un registro espera la versión que deje el primero.
         if (vistos.has(anotado.id)) continue;
         vistos.add(anotado.id);
+        if (anotado.detenido !== undefined) continue;
         const envio =
           anotado.envio ??
           prepararEnvio(anotado, await leerFila(transaccion, recurso, anotado.id));
@@ -223,21 +161,12 @@ class ColaLocal implements ColaDeCambios {
 
   async confirmar(idCambio: string, version: number): Promise<void> {
     const anotado = await enTransaccion(this.#base, ['cambios'], 'readonly', (transaccion) =>
-      esperar(
-        transaccion.objectStore('cambios').index('porId').get(idCambio) as IDBRequest<
-          FilaDeCambio | undefined
-        >,
-      ),
+      buscarCambio(transaccion, idCambio),
     );
     if (anotado === undefined) return;
-    const { orden, recurso, id } = anotado;
-    await enTransaccion(this.#base, [recurso, 'cambios'], 'readwrite', async (transaccion) => {
-      await esperar(transaccion.objectStore('cambios').delete(orden));
-      const fila = await leerFila(transaccion, recurso, id);
-      if (fila === undefined) return;
-      const pendiente = (await cambiosDe(transaccion, recurso, id)).length > 0;
-      await esperar(transaccion.objectStore(recurso).put({ ...fila, version, pendiente }));
-    });
+    await enTransaccion(this.#base, [anotado.recurso, 'cambios'], 'readwrite', (transaccion) =>
+      confirmarCambio(transaccion, anotado, version),
+    );
   }
 }
 
@@ -249,6 +178,7 @@ class AlmacenIndexedDb implements Almacen {
   readonly sesiones;
   readonly tomas;
   readonly cambios: ColaDeCambios;
+  readonly sincronia: Sincronia;
   readonly #base: IDBDatabase;
 
   constructor(base: IDBDatabase, alEncontrarDano: OpcionesDelAlmacen['alEncontrarDano']) {
@@ -260,6 +190,7 @@ class AlmacenIndexedDb implements Almacen {
     this.sesiones = new ColeccionLocal(base, 'sesiones', alEncontrarDano);
     this.tomas = new ColeccionLocal(base, 'tomas', alEncontrarDano);
     this.cambios = new ColaLocal(base);
+    this.sincronia = new SincroniaLocal(base, alEncontrarDano);
   }
 
   async estaPorEstrenar(): Promise<boolean> {
@@ -283,6 +214,18 @@ class AlmacenIndexedDb implements Almacen {
     });
   }
 
+  async vaciar(): Promise<void> {
+    const registros = [...TODOS_LOS_RECURSOS, 'cambios'];
+    await enTransaccion(this.#base, [...registros, 'dispositivo'], 'readwrite', async (transaccion) => {
+      for (const nombre of registros) await esperar(transaccion.objectStore(nombre).clear());
+      const { vista, grabacion } = await leerEstadoDelDispositivo(transaccion);
+      const propio = { ...(vista && { vista }), ...(grabacion && { grabacion }) };
+      const dispositivo = transaccion.objectStore('dispositivo');
+      await esperar(dispositivo.clear());
+      await esperar(dispositivo.put(propio, CLAVE_DEL_DISPOSITIVO));
+    });
+  }
+
   cerrar(): void {
     this.#base.close();
   }
@@ -295,6 +238,11 @@ async function leerEstadoDelDispositivo(
     EstadoDelDispositivo | undefined
   >;
   return (await esperar(peticion)) ?? {};
+}
+
+/** Cada cuenta tiene su propia base: así los datos de dos personas nunca se mezclan. */
+export function nombreDeLaBase(cuentaId: string | null): string {
+  return cuentaId === null ? NOMBRE_DE_LA_BASE : `${NOMBRE_DE_LA_BASE}-${cuentaId}`;
 }
 
 export async function abrirAlmacen({

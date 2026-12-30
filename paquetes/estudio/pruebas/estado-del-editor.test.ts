@@ -13,6 +13,7 @@ import {
   letraAnalizada,
   type Configuracion,
 } from '../src/editor/estado';
+import { actualizarLetra, insertarReemplazo } from '../src/editor/transacciones';
 import { AJUSTES_INICIALES, opcionesDeAnalisis } from '../src/logica/ajustes';
 import { marcarComoRima, SIN_CORRECCIONES } from '../src/logica/correcciones';
 import { VISTA_INICIAL } from '../src/logica/vista';
@@ -186,5 +187,56 @@ describe('fragmentos apartados', () => {
     editor.dispatch({ effects: apartarFragmentos.of([casa]) });
     editor.marcar(casa, fuego);
     expect(editor.state.field(campoFragmentos)).toEqual([]);
+  });
+});
+
+describe('cambios que llegan de otro dispositivo', () => {
+  const recibir = (editor: Editor, texto: string, correcciones = SIN_CORRECCIONES) => {
+    const cambio = actualizarLetra(editor.state, texto, correcciones);
+    if (cambio !== null) editor.dispatch(cambio);
+  };
+
+  it('conserva el cursor donde estaba, aunque cambie el texto de antes', () => {
+    const editor = new Editor('casa blanca\nluna llena');
+    editor.dispatch({ selection: { anchor: 16 } });
+    recibir(editor, 'mi casa blanca\nluna llena');
+    expect(editor.texto).toBe('mi casa blanca\nluna llena');
+    expect(editor.state.selection.main.head).toBe(19);
+  });
+
+  it('trae las correcciones del otro lado', () => {
+    const editor = new Editor('mesa sol');
+    const texto = 'una mesa sol';
+    const rimas = marcarComoRima(SIN_CORRECCIONES, [rangoDe(texto, 'mesa'), rangoDe(texto, 'sol')]);
+    recibir(editor, texto, rimas);
+    expect(editor.rimas).toEqual([['mesa', 'sol']]);
+  });
+
+  it('deshacer quita lo propio y deja lo recibido', () => {
+    const editor = new Editor('uno');
+    editor.dispatch({ changes: { from: 3, insert: ' dos' }, userEvent: 'input.type' });
+    recibir(editor, 'cero uno dos');
+    editor.deshacer();
+    expect(editor.texto).toBe('cero uno');
+  });
+
+  it('si no hay nada distinto, no hay cambio', () => {
+    const editor = new Editor('uno');
+    expect(actualizarLetra(editor.state, 'uno', { rimas: [], acentos: [] })).toBeNull();
+  });
+});
+
+describe('insertar una sugerencia', () => {
+  it('reemplaza la palabra, deja el cursor al final y se deshace en un solo paso', () => {
+    const editor = new Editor('soy');
+    editor.dispatch({ changes: { from: 3, insert: ' frágil' }, userEvent: 'input.type' });
+    editor.dispatch(insertarReemplazo({ inicio: 4, fin: 10, texto: 'ágil' }));
+    expect(editor.texto).toBe('soy ágil');
+    expect(editor.state.selection.main.head).toBe(8);
+    editor.dispatch({ changes: { from: 8, insert: 'x' }, userEvent: 'input.type' });
+    editor.deshacer();
+    expect(editor.texto).toBe('soy ágil');
+    editor.deshacer();
+    expect(editor.texto).toBe('soy frágil');
   });
 });

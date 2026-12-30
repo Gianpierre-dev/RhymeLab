@@ -16,7 +16,7 @@ Criterio de aceptación (Checkpoint 10): "tests de la consulta con casos de refe
 ## Tasks
 
 - [x] T1 · S1-S3 · delegada · Claves de rima en el motor, tabla, script de carga y ruta de consulta · commit: `feat(api): sugeridor de rimas con claves del motor, tabla y ruta de consulta`
-- [ ] T2 · S4 · pendiente · Panel de sugerencias en el editor (depende de T1 y de que termine la Fase 7 en `paquetes/estudio`)
+- [x] T2 · S4 · delegada · Panel de sugerencias en el editor, cargado bajo demanda. En navegador: *frágil* ofrece *ágil*, Enter reemplaza, Ctrl+Z recupera y no hay consultas al escribir · commit: `feat(estudio): cuenta, sincronización entre dispositivos y panel de sugerencias de rimas`
 
 Ruta de T1: delegada, en paralelo con la Fase 7 (superficies disjuntas: `paquetes/motor`, `paquetes/datos`, `paquetes/contratos` y `paquetes/api` contra `paquetes/estudio` y `paquetes/ritmo`).
 

@@ -17,11 +17,14 @@
 <li class={['flex items-center rounded', abierta && 'bg-seleccion']}>
   <button
     type="button"
-    class="min-h-9 min-w-0 flex-1 truncate rounded px-2 text-left text-sm hover:bg-realce"
+    class="min-h-9 min-w-0 flex-1 rounded px-2 text-left text-sm hover:bg-realce"
     aria-current={abierta ? 'true' : undefined}
     onclick={alAbrir}
   >
-    {letra.titulo}
+    <span class="block truncate">{letra.titulo}</span>
+    {#if letra.esCopia}
+      <span class="block truncate pb-1 text-xs text-tenue">Copia en conflicto</span>
+    {/if}
   </button>
   <BotonDeIcono
     etiqueta={`Renombrar la letra ${letra.titulo}`}

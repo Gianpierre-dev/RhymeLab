@@ -8,6 +8,7 @@ import {
   type Rango,
   type VersoAnalizado,
 } from '@rhymelab/motor';
+import type { Deposito } from '../src/almacen/rescate';
 
 const CARPETA_DEL_DICCIONARIO = new URL('../../datos/generado/', import.meta.url);
 
@@ -21,6 +22,26 @@ export function cargarDiccionarioIngles(): DiccionarioPronunciacion {
     texto: readFileSync(new URL('ingles.txt', CARPETA_DEL_DICCIONARIO), 'latin1'),
     indice: new Uint32Array(leerBytes('ingles.idx')),
   });
+}
+
+/** `localStorage` sin navegador. */
+export class DepositoEnMemoria implements Deposito {
+  readonly #valores = new Map<string, string>();
+  get length() {
+    return this.#valores.size;
+  }
+  key(indice: number) {
+    return [...this.#valores.keys()][indice] ?? null;
+  }
+  getItem(clave: string) {
+    return this.#valores.get(clave) ?? null;
+  }
+  setItem(clave: string, valor: string) {
+    this.#valores.set(clave, valor);
+  }
+  removeItem(clave: string) {
+    this.#valores.delete(clave);
+  }
 }
 
 /** Rango de la enésima aparición de un fragmento. */

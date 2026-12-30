@@ -59,6 +59,30 @@ export class GuardadoConEspera<E> {
     return this.#tanda;
   }
 
+  /**
+   * Escribe lo pendiente y corre la tarea sin que ninguna escritura se cruce con ella. La tarea
+   * no puede esperar a `vaciar`, que a su vez la espera a ella.
+   */
+  enExclusiva<T>(tarea: () => Promise<T>): Promise<T> {
+    const turno = this.vaciar().then(tarea);
+    this.#tanda = turno.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turno;
+  }
+
+  tienePendiente(clave: string): boolean {
+    return this.#porEscribir.has(clave);
+  }
+
+  /** Olvida un cambio sin escribirlo. */
+  descartar(clave: string): void {
+    if (this.#porEscribir.delete(clave) && this.#porEscribir.size === 0) {
+      this.#avisar({ fase: 'guardado' });
+    }
+  }
+
   async #escribirTanda(): Promise<void> {
     if (this.#porEscribir.size === 0) return;
     this.#avisar({ fase: 'guardando' });

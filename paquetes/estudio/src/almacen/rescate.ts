@@ -7,13 +7,24 @@ import type { Almacen } from './tipos';
  */
 export type Deposito = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
+/** Con las cookies bloqueadas, hasta mirar `localStorage` falla. */
+export function depositoDelNavegador(): Deposito | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
 interface Rescate {
   /** Milisegundos desde 1970. */
   readonly apartadoEn: number;
   readonly escrituras: readonly Escritura[];
 }
 
-const PREFIJO = 'rhymelab.rescate.';
+/** Cada cuenta aparta lo suyo por separado: otra persona no debe recibirlo. */
+const prefijoDe = (cuentaId: string | null) =>
+  cuentaId === null ? 'rhymelab.rescate.' : `rhymelab.rescate-de-${cuentaId}.`;
 /**
  * Un guardado que ya estaba en curso pudo terminar justo después de apartar, con un texto
  * anterior. Solo se considera más nuevo lo guardado pasado este margen, en milisegundos.
@@ -26,8 +37,9 @@ export function apartarEscrituras(
   pestana: string,
   escrituras: readonly Escritura[],
   ahora: number,
+  cuentaId: string | null = null,
 ): void {
-  const clave = PREFIJO + pestana;
+  const clave = prefijoDe(cuentaId) + pestana;
   try {
     if (escrituras.length === 0) {
       deposito.removeItem(clave);
@@ -40,9 +52,9 @@ export function apartarEscrituras(
   }
 }
 
-function clavesDeRescate(deposito: Deposito): string[] {
+function clavesDeRescate(deposito: Deposito, prefijo: string): string[] {
   return Array.from({ length: deposito.length }, (_, indice) => deposito.key(indice)).filter(
-    (clave) => clave !== null && clave.startsWith(PREFIJO),
+    (clave) => clave !== null && clave.startsWith(prefijo),
   ) as string[];
 }
 
@@ -65,8 +77,12 @@ async function rescatar(almacen: Almacen, texto: string): Promise<void> {
 }
 
 /** Pasa a la base lo apartado. Lo que no se puede aplicar queda en el depósito. */
-export async function rescatarEscrituras(deposito: Deposito, almacen: Almacen): Promise<void> {
-  for (const clave of clavesDeRescate(deposito)) {
+export async function rescatarEscrituras(
+  deposito: Deposito,
+  almacen: Almacen,
+  cuentaId: string | null = null,
+): Promise<void> {
+  for (const clave of clavesDeRescate(deposito, prefijoDe(cuentaId))) {
     try {
       await rescatar(almacen, deposito.getItem(clave) ?? '');
       deposito.removeItem(clave);

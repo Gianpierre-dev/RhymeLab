@@ -80,7 +80,9 @@
     pedir({
       tipo: 'nombre',
       titulo: 'Renombrar letra',
-      descripcion: `Ahora se llama «${letra.titulo}».`,
+      descripcion:
+        `Ahora se llama «${letra.titulo}».` +
+        (letra.esCopia ? ' Al guardar el título deja de marcarse como copia en conflicto.' : ''),
       etiqueta: 'Título de la letra',
       inicial: letra.titulo,
       accion: 'Guardar título',

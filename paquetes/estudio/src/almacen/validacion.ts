@@ -32,7 +32,8 @@ type ResultadoDeEsquema<T> =
   | { readonly value: T; readonly issues?: undefined }
   | { readonly issues: readonly { readonly message: string }[] };
 
-function conEsquema<T>(esquema: EsquemaDeContrato<T>): Validador<T> {
+/** Valida con un esquema de `contratos`, sin depender de su librería. */
+export function validarCon<T>(esquema: EsquemaDeContrato<T>): Validador<T> {
   return (valor) => {
     const resultado = esquema['~standard'].validate(valor);
     if (resultado instanceof Promise) throw new TypeError('El esquema debe ser síncrono.');
@@ -119,9 +120,9 @@ function esToma(valor: unknown): valor is DatosDeToma {
 }
 
 export const VALIDADORES: { readonly [R in RecursoLocal]: Validador<DatosPorRecurso[R]> } = {
-  libretas: conEsquema(esquemaDatosDeLibreta),
-  letras: conEsquema(esquemaDatosDeLetra),
-  ajustes: conEsquema(esquemaDatosDeAjuste),
+  libretas: validarCon(esquemaDatosDeLibreta),
+  letras: validarCon(esquemaDatosDeLetra),
+  ajustes: validarCon(esquemaDatosDeAjuste),
   pistas: conComprobacion(esPista, 'La pista guardada no es válida.'),
   sesiones: conComprobacion(esSesion, 'La sesión guardada no es válida.'),
   tomas: conComprobacion(esToma, 'La toma guardada no es válida.'),

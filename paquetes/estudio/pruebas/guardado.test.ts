@@ -151,3 +151,47 @@ describe('GuardadoConEspera', () => {
     expect(estados.at(-1)).toEqual({ fase: 'guardado' });
   });
 });
+
+describe('GuardadoConEspera en exclusiva', () => {
+  it('escribe lo pendiente, corre la tarea y nada se escribe hasta que termina', async () => {
+    const { guardado, escritos } = preparar();
+    guardado.anotar('letra', () => 'antes');
+    let terminar = () => {};
+    const tarea = guardado.enExclusiva(async () => {
+      escritos.push('tarea');
+      await new Promise<void>((cumplir) => (terminar = cumplir));
+      return 7;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    guardado.anotar('letra', () => 'durante');
+    await vi.advanceTimersByTimeAsync(ESPERA_MAXIMA);
+    expect(escritos).toEqual(['antes', 'tarea']);
+    expect(guardado.tienePendiente('letra')).toBe(true);
+    terminar();
+    expect(await tarea).toBe(7);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(escritos).toEqual(['antes', 'tarea', 'durante']);
+    expect(guardado.tienePendiente('letra')).toBe(false);
+  });
+
+  it('si la tarea falla lo informa, y se sigue guardando', async () => {
+    const { guardado, escritos } = preparar();
+    const fallida = expect(
+      guardado.enExclusiva(() => Promise.reject(new Error('Falló'))),
+    ).rejects.toThrow('Falló');
+    await vi.advanceTimersByTimeAsync(0);
+    await fallida;
+    guardado.anotar('letra', () => 'a');
+    await vi.advanceTimersByTimeAsync(ESPERA);
+    expect(escritos).toEqual(['a']);
+  });
+
+  it('lo descartado no se escribe', async () => {
+    const { guardado, escritos, fases } = preparar();
+    guardado.anotar('letra', () => 'a');
+    guardado.descartar('letra');
+    await vi.advanceTimersByTimeAsync(ESPERA);
+    expect(escritos).toEqual([]);
+    expect(fases()).toEqual(['guardando', 'guardado']);
+  });
+});

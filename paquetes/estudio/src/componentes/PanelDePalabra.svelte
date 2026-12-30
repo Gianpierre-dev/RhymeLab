@@ -1,17 +1,20 @@
 <script lang="ts">
+  import type { Cuenta } from '../cuenta/cuenta.svelte';
   import type { Estudio } from '../estudio.svelte';
   import AccionesDeRima from './AccionesDeRima.svelte';
   import DetalleDePalabra from './DetalleDePalabra.svelte';
 
   interface Props {
     estudio: Estudio;
+    cuenta: Cuenta;
   }
 
-  const { estudio }: Props = $props();
+  const { estudio, cuenta }: Props = $props();
   const id = $props.id();
 
   /** Solo importa en pantallas angostas, donde el panel se pliega bajo el editor. */
   let abierto = $state(false);
+  let sugerenciasAbiertas = $state(false);
   const hayAccionDeRima = $derived(estudio.fragmentos.length > 0 || estudio.puedeQuitar);
 </script>
 
@@ -45,5 +48,30 @@
     ]}
   >
     <AccionesDeRima {estudio} />
+  </div>
+
+  <div class={['border-t border-borde px-4 py-4 lg:block', !abierto && 'hidden']}>
+    <button
+      type="button"
+      class="boton w-full"
+      aria-expanded={sugerenciasAbiertas}
+      aria-controls={sugerenciasAbiertas ? `${id}-sugerencias` : undefined}
+      onclick={() => (sugerenciasAbiertas = !sugerenciasAbiertas)}
+    >
+      {sugerenciasAbiertas ? 'Ocultar sugerencias' : 'Sugerir rimas'}
+    </button>
+    {#if sugerenciasAbiertas}
+      <div id="{id}-sugerencias" class="mt-4">
+        {#await import('./sugerencias/PanelDeSugerencias.svelte')}
+          <p class="text-sm text-tenue">Cargando las sugerencias</p>
+        {:then { default: PanelDeSugerencias }}
+          <PanelDeSugerencias {estudio} {cuenta} />
+        {:catch}
+          <p role="alert" class="text-sm text-aviso">
+            No se pudieron cargar las sugerencias. Revisa tu conexión y ábrelas de nuevo.
+          </p>
+        {/await}
+      </div>
+    {/if}
   </div>
 </aside>

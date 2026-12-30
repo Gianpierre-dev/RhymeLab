@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { depositoDelNavegador } from './almacen/rescate';
   import BarraDeDocumento from './componentes/BarraDeDocumento.svelte';
   import BarraDeEstado from './componentes/BarraDeEstado.svelte';
   import PanelDeBiblioteca from './componentes/biblioteca/PanelDeBiblioteca.svelte';
@@ -9,10 +10,12 @@
   import PanelDePalabra from './componentes/PanelDePalabra.svelte';
   import SinLetra from './componentes/SinLetra.svelte';
   import { CopiaLocal } from './copia-local.svelte';
+  import { Cuenta } from './cuenta/cuenta.svelte';
   import { Estudio } from './estudio.svelte';
 
   const estudio = new Estudio();
-  const copia = new CopiaLocal(estudio);
+  const cuenta = new Cuenta(depositoDelNavegador());
+  const copia = new CopiaLocal(estudio, cuenta.usuario?.id ?? null);
   const idDeControles = 'controles';
   const idDeBiblioteca = 'biblioteca';
   /** Desde aquí los paneles van uno junto al otro; es el `lg` de los estilos. */
@@ -23,6 +26,8 @@
   let bibliotecaAbierta = $state(false);
   let entrenadorAbierto = $state(false);
   let grabacionAbierta = $state(false);
+  /** El diálogo sigue montado al cerrarse, para que devuelva el foco. */
+  let seAbrioLaCuenta = $state(false);
 
   const hayLetra = $derived(copia.fase === 'sinCopia' || copia.idAbierta !== null);
 
@@ -70,6 +75,19 @@
     mostrarEditor();
   }
 
+  /** Vuelve al botón de la cuenta, o al control desde el que se abrió. */
+  let abridorDeLaCuenta: HTMLElement | null = null;
+
+  // Cambiar de cuenta recarga la página: lo que se graba o se entrena se cierra antes, y así se guarda.
+  $effect(() => {
+    if (!cuenta.dialogoAbierto) return;
+    const { activeElement } = document;
+    abridorDeLaCuenta = activeElement instanceof HTMLElement ? activeElement : null;
+    seAbrioLaCuenta = true;
+    grabacionAbierta = false;
+    entrenadorAbierto = false;
+  });
+
   /** En pantallas angostas la lista tapa el editor: se cierra al elegir. */
   function mostrarEditor() {
     if (!matchMedia(PANTALLA_ANCHA).matches) bibliotecaAbierta = false;
@@ -78,6 +96,7 @@
   onMount(() => {
     // Tras el primer dibujo: el editor ya funciona mientras llega el diccionario.
     const espera = requestAnimationFrame(() => void estudio.cargarIngles());
+    void cuenta.iniciar(copia);
     return () => cancelAnimationFrame(espera);
   });
 
@@ -86,7 +105,10 @@
 
 <!-- En el celular, ocultar la pestaña puede ser el último aviso antes de cerrarla. -->
 <svelte:document onvisibilitychange={() => document.hidden && copia.asegurar()} />
-<svelte:window onpagehide={() => copia.asegurar()} />
+<svelte:window
+  onpagehide={() => copia.asegurar()}
+  onstorage={() => cuenta.alCambiarElDeposito()}
+/>
 
 {#snippet avisoDeCarga(texto: string)}
   <p class="border-t border-borde bg-panel px-4 py-3 text-sm text-tenue">{texto}</p>
@@ -100,6 +122,7 @@
   <Encabezado {estudio} {idDeControles} bind:controlesAbiertos bind:beatAbierto />
   <BarraDeDocumento
     {copia}
+    {cuenta}
     {idDeBiblioteca}
     {bibliotecaAbierta}
     {entrenadorAbierto}
@@ -141,14 +164,20 @@
           <BarraDeEstado {estudio} />
         </div>
       {:else if copia.fase === 'lista'}
-        <SinLetra alVerLetras={() => (bibliotecaAbierta = true)} />
+        <SinLetra
+          esperandoLaCuenta={cuenta.usuario !== null &&
+            !cuenta.estaAlDia &&
+            cuenta.estado.fase === 'sincronizando' &&
+            copia.letras.length === 0}
+          alVerLetras={() => (bibliotecaAbierta = true)}
+        />
       {:else}
         <p class="p-4 text-sm text-tenue">Abriendo tus letras</p>
       {/if}
     </main>
     {#if hayLetra && !grabacionAbierta}
       <div class={['contents', bibliotecaAbierta && 'max-lg:hidden']}>
-        <PanelDePalabra {estudio} />
+        <PanelDePalabra {estudio} {cuenta} />
       </div>
     {/if}
   </div>
@@ -174,6 +203,15 @@
       {@render avisoDeFallo(
         'No se pudo cargar el reproductor. Revisa tu conexión y ábrelo de nuevo.',
       )}
+    {/await}
+  {/if}
+  {#if cuenta.dialogoAbierto || seAbrioLaCuenta}
+    {#await import('./componentes/cuenta/DialogoDeCuenta.svelte')}
+      <p class="sr-only" role="status">Abriendo tu cuenta</p>
+    {:then { default: DialogoDeCuenta }}
+      <DialogoDeCuenta {copia} {cuenta} alCerrar={() => abridorDeLaCuenta?.focus()} />
+    {:catch}
+      {@render avisoDeFallo('No se pudo cargar tu cuenta. Revisa tu conexión y ábrela de nuevo.')}
     {/await}
   {/if}
   <p class="sr-only" role="status">{estudio.aviso}</p>
