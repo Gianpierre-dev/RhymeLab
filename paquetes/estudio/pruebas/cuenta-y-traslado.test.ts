@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirAlmacen, nombreDeLaBase } from '../src/almacen/almacen-indexeddb';
 import { apartarEscrituras, rescatarEscrituras } from '../src/almacen/rescate';
 import type { Almacen, DatosDePista, DatosDeToma } from '../src/almacen/tipos';
-import { guardarCuenta, leerCuenta } from '../src/cuenta/cuenta-guardada';
+import { FallaLocal } from '../src/almacen/motivo';
+import { guardarCuenta, leerCuenta, leerPorTrasladar } from '../src/cuenta/cuenta-guardada';
 import { letraDeEstreno, LIBRETA_DE_ESTRENO } from '../src/cuenta/estreno';
 import { trasladar } from '../src/cuenta/traslado';
 import { AJUSTES_DE_RITMO_INICIALES } from '../src/logica/transporte';
+import { erroresDeFormulario } from '../src/red/mensajes';
 import { DepositoEnMemoria } from './ayudas';
 
 const LIBRETA_ID = '11111111-1111-4111-8111-111111111111';
@@ -164,6 +166,30 @@ describe('cuenta guardada', () => {
       deposito.setItem(clave, roto);
       expect(leerCuenta(deposito)).toBeNull();
     }
+  });
+
+  it('si no se puede guardar, lo dice con claridad y no queda nada', () => {
+    const lleno = new DepositoEnMemoria();
+    lleno.setItem = () => {
+      throw new DOMException('Lleno', 'QuotaExceededError');
+    };
+    for (const deposito of [lleno, null]) {
+      expect(() => guardarCuenta(deposito, USUARIO)).toThrow('no permite recordar tu cuenta');
+    }
+    const falla = erroresDeFormulario(new FallaLocal('Dicho para el usuario.'));
+    expect(falla.general).toBe('Dicho para el usuario.');
+    expect(leerCuenta(lleno)).toBeNull();
+  });
+
+  it('recuerda junto a la cuenta el traslado sin terminar, hasta que termina', () => {
+    const deposito = new DepositoEnMemoria();
+    expect(leerPorTrasladar(deposito)).toBeNull();
+    guardarCuenta(deposito, USUARIO, { conEstreno: true });
+    expect(leerCuenta(deposito)).toEqual(USUARIO);
+    expect(leerPorTrasladar(deposito)).toEqual({ conEstreno: true });
+    guardarCuenta(deposito, USUARIO);
+    expect(leerPorTrasladar(deposito)).toBeNull();
+    expect(leerPorTrasladar(null)).toBeNull();
   });
 
   it('cada cuenta tiene su base, y quien no tiene cuenta usa la de siempre', () => {

@@ -7,16 +7,21 @@ import {
 } from '@rhymelab/contratos';
 import type { PalabraPronunciada } from '@rhymelab/motor';
 import { abrirAlmacen, nombreDeLaBase } from './almacen/almacen-indexeddb';
-import { aplicarEscritura, type Escritura } from './almacen/escrituras';
+import {
+  aplicarORecuperar,
+  type Escritura,
+  type LugarDeLaEscritura,
+} from './almacen/escrituras';
 import { fusionarAjustes, fusionarLibretas, sonIguales } from './almacen/fusion';
 import { GuardadoConEspera, type EstadoDeGuardado } from './almacen/guardado';
-import { motivoDe } from './almacen/motivo';
+import { motivoDe, RegistroAusente } from './almacen/motivo';
 import {
   apartarEscrituras,
   depositoDelNavegador,
   rescatarEscrituras,
 } from './almacen/rescate';
 import type { Almacen, DatosDePista, Novedad } from './almacen/tipos';
+import { leerPorTrasladar } from './cuenta/cuenta-guardada';
 import { letraDeEstreno, LIBRETA_DE_ESTRENO } from './cuenta/estreno';
 import { campoCorrecciones } from './editor/estado';
 import type { Estudio, OyenteDeEstudio } from './estudio.svelte';
@@ -93,6 +98,8 @@ export class CopiaLocal implements OyenteDeEstudio {
   /** Se cumple cuando ya se recuperó todo, o se supo que no se puede. */
   readonly iniciada: Promise<void>;
   almacen: Almacen | null = null;
+  /** Al ingresar algo se cortó y no se pudo resolver: esta base no debe sincronizarse todavía. */
+  faltaTrasladar = false;
   /** Se guardó algo que escribió el usuario. */
   alGuardar: () => void = () => {};
   oyenteDePista: OyenteDePistaRemota | null = null;
@@ -104,16 +111,14 @@ export class CopiaLocal implements OyenteDeEstudio {
   readonly #escrituras = new GuardadoConEspera<Escritura>({
     espera: ESPERA,
     esperaMaxima: ESPERA_MAXIMA,
-    escribir: async (escritura) => {
-      if (this.almacen === null) return;
-      await aplicarEscritura(this.almacen, escritura);
-      if (escritura.recurso === 'pistas') this.novedadesDeArchivos += 1;
-    },
+    escribir: (escritura) => this.#escribir(escritura),
     alCambiar: (estado) => {
       this.guardado = estado;
       if (estado.fase === 'guardado') this.alGuardar();
     },
   });
+  /** Dónde iba cada letra y cada libreta que se vio, por si otra pestaña la borra mientras se edita. */
+  #lugares: Readonly<Record<string, LugarDeLaEscritura | undefined>> = {};
   #ajustesGuardados: Ajustes;
   #vistaGuardada: Vista;
   /** Para que, al abrir dos letras seguidas, gane la última. */
@@ -145,6 +150,7 @@ export class CopiaLocal implements OyenteDeEstudio {
         alEncontrarDano: (recurso, id, motivo) =>
           console.warn(`Se omitió un registro dañado de ${recurso} (${id}): ${motivo}`),
       });
+      if (this.#cuentaId !== null) await this.#terminarIngreso(almacen, this.#cuentaId);
       this.almacen = almacen;
       if (this.#deposito !== null) {
         await rescatarEscrituras(this.#deposito, almacen, this.#cuentaId);
@@ -167,6 +173,42 @@ export class CopiaLocal implements OyenteDeEstudio {
       });
       this.fase = 'sinCopia';
     }
+  }
+
+  /** Si el ingreso a esta cuenta se cortó, lo termina o deshace. Casi nunca hace falta. */
+  async #terminarIngreso(almacen: Almacen, cuentaId: string): Promise<void> {
+    const deposito = this.#deposito;
+    if (deposito === null) return;
+    try {
+      const estaPedido = leerPorTrasladar(deposito) !== null;
+      if (!estaPedido && !(await almacen.hayTrasladoSinTerminar())) return;
+      const { resolverTraslado } = await import('./cuenta/apertura');
+      await resolverTraslado(almacen, deposito, cuentaId);
+    } catch (error) {
+      this.faltaTrasladar = true;
+      this.informar('No se pudo terminar de pasar tus letras a la cuenta.', error);
+    }
+  }
+
+  async #escribir(escritura: Escritura): Promise<void> {
+    const lugar = this.#lugares[escritura.id] ?? {};
+    try {
+      const desenlace = await aplicarORecuperar(this.almacen, escritura, lugar);
+      if (desenlace === 'recuperada') await this.#anunciarRecuperada(lugar);
+    } catch (error) {
+      if (escritura.recurso !== 'pistas' || !(error instanceof RegistroAusente)) throw error;
+      // Sin la pista no hay nada que ajustar: insistir dejaría el guardado en error para siempre.
+      this.informar('No se guardó la rejilla de la pista.', error);
+    }
+    if (escritura.recurso === 'pistas') this.novedadesDeArchivos += 1;
+  }
+
+  async #anunciarRecuperada({ letra, libreta }: LugarDeLaEscritura): Promise<void> {
+    if (this.almacen !== null) await this.#actualizarListas(this.almacen);
+    const nombre = letra?.titulo ?? libreta?.nombre ?? '';
+    this.novedad = {
+      texto: `«${nombre}» se había borrado en otra pestaña o en otro dispositivo. Se conservó porque seguiste escribiendo aquí.`,
+    };
   }
 
   async #estrenar(almacen: Almacen): Promise<void> {
@@ -198,6 +240,17 @@ export class CopiaLocal implements OyenteDeEstudio {
         esCopia: copiaDe !== null,
       }))
       .toSorted((una, otra) => enOrden(una.titulo, otra.titulo));
+    this.#recordarLugares();
+  }
+
+  #recordarLugares(): void {
+    const lugares = { ...this.#lugares };
+    for (const { id, nombre } of this.libretas) lugares[id] = { libreta: { nombre } };
+    for (const { id, libretaId, titulo } of this.letras) {
+      const libreta = lugares[libretaId]?.libreta;
+      lugares[id] = { letra: { libretaId, titulo }, ...(libreta && { libreta }) };
+    }
+    this.#lugares = lugares;
   }
 
   /** La preferida, o la primera que se pueda abrir. Si no hay ninguna, queda sin letra. */
@@ -270,7 +323,10 @@ export class CopiaLocal implements OyenteDeEstudio {
     }
   }
 
-  /** Deja una escritura en espera, protegida si se cierra la pestaña. */
+  /**
+   * Deja una escritura en espera, protegida si se cierra la pestaña. Sin copia local no se anota
+   * nada, y la app lo dice todo el tiempo (`sinCopia`).
+   */
   anotar(clave: string, crear: () => Escritura): void {
     if (this.almacen !== null) this.#escrituras.anotar(clave, crear);
   }
@@ -362,16 +418,29 @@ export class CopiaLocal implements OyenteDeEstudio {
     );
   }
 
-  borrarLibreta(id: string): Promise<boolean> {
-    return this.#cambiarLista('No se pudo borrar la libreta.', 'Libreta borrada', (almacen) =>
-      almacen.libretas.borrar(id),
+  async borrarLibreta(id: string): Promise<boolean> {
+    const susLetras = this.letras.filter(({ libretaId }) => libretaId === id);
+    const borrada = await this.#cambiarLista(
+      'No se pudo borrar la libreta.',
+      'Libreta borrada',
+      (almacen) => almacen.libretas.borrar(id),
     );
+    if (borrada) {
+      this.#escrituras.descartar(`libreta ${id}`);
+      for (const letra of susLetras) this.#escrituras.descartar(`letra ${letra.id}`);
+    }
+    return borrada;
   }
 
-  borrarLetra(id: string): Promise<boolean> {
-    return this.#cambiarLista('No se pudo borrar la letra.', 'Letra borrada', (almacen) =>
-      almacen.letras.borrar(id),
+  async borrarLetra(id: string): Promise<boolean> {
+    const borrada = await this.#cambiarLista(
+      'No se pudo borrar la letra.',
+      'Letra borrada',
+      (almacen) => almacen.letras.borrar(id),
     );
+    // Lo tecleado mientras se borraba no debe traerla de vuelta.
+    if (borrada) this.#escrituras.descartar(`letra ${id}`);
+    return borrada;
   }
 
   guardarEstimulo(id: string, datos: DatosDeEstimulo): Promise<boolean> {
@@ -525,6 +594,13 @@ export class CopiaLocal implements OyenteDeEstudio {
       this.novedad = {
         texto: `«${titulo}» también cambió en otro dispositivo. Lo que escribiste aquí se conserva en una copia.`,
         ...(datos !== null && { verLetra: { id, etiqueta: 'Ver la otra versión' } }),
+      };
+      return;
+    }
+    if (novedad.conservada) {
+      this.novedad = {
+        texto: `«${datos?.titulo ?? ''}» se borró en otro dispositivo, pero se conservó porque tenía grabaciones que solo estaban en este.`,
+        ...(!estaAbierta && { verLetra: { id, etiqueta: 'Abrirla' } }),
       };
       return;
     }

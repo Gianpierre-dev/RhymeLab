@@ -104,6 +104,7 @@ export class PistaGuardada implements OyenteDePista, OyenteDePistaRemota {
     this.#copia.novedad = { texto: `«${nombre}» se eliminó en otro dispositivo.` };
   }
 
+  /** Si la pista todavía se está guardando, la lectura espera a que termine esa escritura. */
   async releer(): Promise<void> {
     const id = this.#copia.idDePistaAbierta;
     if (id !== null) this.recibir(id, (await this.#almacen.pistas.leer(id))?.datos ?? null);

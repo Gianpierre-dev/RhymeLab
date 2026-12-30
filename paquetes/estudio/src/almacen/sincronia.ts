@@ -154,6 +154,31 @@ async function esperaSuRespaldo(
   return (fila.datos as { archivoId?: string }).archivoId === undefined;
 }
 
+/** Una toma con su audio aquí y algo que el servidor no tiene, aunque sea solo su registro. */
+const estaSoloAqui = (toma: Fila): boolean =>
+  (toma.pendiente || toma.version === 0) && guardaElArchivo('tomas', toma);
+
+const tieneTomasSoloAqui = async (transaccion: IDBTransaction, letraId: string) =>
+  (await tomasDe(transaccion, letraId)).some(estaSoloAqui);
+
+async function tieneLetrasSinSubir(
+  transaccion: IDBTransaction,
+  libretaId: string,
+): Promise<boolean> {
+  for (const { id, pendiente } of await letrasDe(transaccion, libretaId)) {
+    if (pendiente || (await tieneTomasSoloAqui(transaccion, id))) return true;
+  }
+  return false;
+}
+
+/** Deja lo que hay aquí listo para volver a crearse en el servidor, donde se eliminó. */
+const recuperar = (
+  transaccion: IDBTransaction,
+  recurso: RecursoSincronizado,
+  previa: Fila,
+  { version }: Registro,
+) => escribir(transaccion, recurso, previa.id, { ...previa, version }, previa.datos);
+
 /** La letra ya está en el servidor: sus tomas que la esperaban pueden salir. */
 async function liberarTomasDe(transaccion: IDBTransaction, letraId: string): Promise<void> {
   const cambios = transaccion.objectStore('cambios');
@@ -211,6 +236,8 @@ export class SincroniaLocal implements Sincronia {
   ): Promise<Novedad[]> {
     return this.#escribiendo(async (transaccion) => {
       const novedades: NovedadSuelta[] = [];
+      // El cursor también pasa los registros que esta versión no entiende: vuelven a llegar
+      // cuando cambien.
       for (const registro of registros) {
         const novedad = await this.#aplicarUno(transaccion, recurso, registro);
         if (novedad !== null) novedades.push(novedad);
@@ -304,12 +331,14 @@ export class SincroniaLocal implements Sincronia {
       await quitarCambiosDe(transaccion, recurso, id);
     }
     if ((await cambiosDe(transaccion, recurso, id)).length > 0) return null;
-    if (recurso === 'libretas' && registro.eliminado && previa !== undefined && !previa.eliminado) {
-      const seConserva = (await letrasDe(transaccion, id)).some(({ pendiente }) => pendiente);
-      if (seConserva) {
-        // Sus letras con cambios sin subir la necesitan: se vuelve a crear en el servidor.
-        await escribir(transaccion, recurso, id, { ...previa, version: registro.version }, previa.datos);
+    if (registro.eliminado && previa !== undefined && !previa.eliminado) {
+      if (recurso === 'libretas' && (await tieneLetrasSinSubir(transaccion, id))) {
+        // La necesitan: se vuelve a crear en el servidor.
+        await recuperar(transaccion, recurso, previa, registro);
         return null;
+      }
+      if (recurso === 'letras' && (await tieneTomasSoloAqui(transaccion, id))) {
+        return this.#conservarLetra(transaccion, previa, registro);
       }
     }
 
@@ -322,6 +351,31 @@ export class SincroniaLocal implements Sincronia {
     if (previos === null && datos === null) return null;
     const deshacer = () => this.#deshacer(recurso, registro, previa, tomas);
     return { recurso, id, previos, datos, deshacer };
+  }
+
+  /**
+   * Se borró en otro dispositivo, que no sabía de las tomas que solo están en este: vuelve con
+   * ellas. Las demás ya se borraron allá.
+   */
+  async #conservarLetra(
+    transaccion: IDBTransaction,
+    previa: Fila,
+    registro: Registro,
+  ): Promise<NovedadSuelta> {
+    const { id } = previa;
+    for (const toma of await tomasDe(transaccion, id)) {
+      if (!estaSoloAqui(toma)) await escribir(transaccion, 'tomas', toma.id, toma);
+    }
+    await recuperar(transaccion, 'letras', previa, registro);
+    const { datos } = previa;
+    return {
+      recurso: 'letras',
+      id,
+      previos: datos,
+      datos,
+      conservada: true,
+      deshacer: NADA_QUE_DESHACER,
+    };
   }
 
   async #deshacer(
@@ -429,7 +483,8 @@ export class SincroniaLocal implements Sincronia {
       return [];
     }
     const { id } = fila;
-    if (cambio.envio?.eliminado === true) {
+    // Si después del borrado se volvió a guardar, lo nuevo sigue como cualquier otro cambio.
+    if (cambio.envio?.eliminado === true && fila.eliminado) {
       await quitarCambiosDe(transaccion, recurso, id);
       await ponerFila(transaccion, recurso, filaDelServidor(recurso, actual));
       if (actual.eliminado) return [];

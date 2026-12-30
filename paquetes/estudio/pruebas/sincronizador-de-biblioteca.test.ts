@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirAlmacen } from '../src/almacen/almacen-indexeddb';
 import { abrirBase, MIGRACIONES } from '../src/almacen/base';
 import type { Almacen, Novedad, RecursoConArchivo } from '../src/almacen/tipos';
+import { trasladar } from '../src/cuenta/traslado';
 import { Sincronizador } from '../src/sincronizacion/sincronizador';
 import {
   bytesDe,
@@ -302,10 +303,10 @@ describe('subidas a medias', () => {
     expect(await uno.almacen.respaldo.listar()).toEqual([]);
   });
 
-  it('vaciar la base también las quita', async () => {
+  it('pasar todo a otra base también las quita', async () => {
     await uno.almacen.pistas.guardar(PISTA_ID, PISTA);
     await uno.almacen.respaldo.empezarSubida('pistas', PISTA_ID, 'archivo-a-medias');
-    await uno.almacen.vaciar();
+    await trasladar(uno.almacen, otro.almacen, { conEstreno: false });
     await uno.almacen.pistas.guardar(PISTA_ID, PISTA);
     expect(await uno.almacen.respaldo.listar()).toMatchObject([{ subidaEmpezada: null }]);
   });

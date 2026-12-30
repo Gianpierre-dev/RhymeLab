@@ -1,3 +1,4 @@
+import { FallaLocal } from '../almacen/motivo';
 import { ErrorDeApi, FallaDeConexion } from './cliente';
 
 export interface ErroresDeFormulario {
@@ -19,6 +20,7 @@ export function mensajeDeError(error: unknown): string {
   if (error instanceof FallaDeConexion) {
     return 'No hay conexión con el servidor. Revisa tu red y vuelve a intentarlo.';
   }
+  if (error instanceof FallaLocal) return error.message;
   if (!(error instanceof ErrorDeApi)) return 'Algo salió mal. Vuelve a intentarlo.';
   if (error.codigo === 'demasiados_intentos' && error.esperaSegundos !== null) {
     return `Demasiados intentos. Vuelve a probar en ${duracion(error.esperaSegundos)}.`;

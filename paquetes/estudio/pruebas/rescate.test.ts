@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { ID_DE_AJUSTES, type DatosDeLetra } from '@rhymelab/contratos';
+import { ID_DE_AJUSTES, type DatosDeLetra, type DatosDeLibreta } from '@rhymelab/contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrirAlmacen } from '../src/almacen/almacen-indexeddb';
 import type { Escritura } from '../src/almacen/escrituras';
@@ -91,11 +91,60 @@ describe('rescate al cerrar la pestaña', () => {
     expect(deposito.length).toBe(1);
   });
 
-  it('no pisa algo guardado después', async () => {
-    apartarEscrituras(deposito, 'p1', [letraCon('viejo')], Date.now() - HORA);
+  it('si lo guardado parece posterior, no se pierde ninguno: lo que había queda en una copia', async () => {
+    apartarEscrituras(deposito, 'p1', [letraCon('apartado')], Date.now() - HORA);
     await rescatarEscrituras(deposito, almacen);
-    expect(await textoGuardado()).toBe('guardado');
+    expect(await textoGuardado()).toBe('apartado');
+    const copias = (await almacen.letras.listar()).filter(({ id }) => id !== LETRA_ID);
+    expect(copias.map(({ datos }) => datos)).toEqual([{ ...LETRA, copiaDe: LETRA_ID }]);
     expect(deposito.length).toBe(0);
+  });
+
+  it('si lo apartado ya estaba guardado, no hace nada', async () => {
+    const contenido = { texto: LETRA.texto, rimasManuales: [], acentosForzados: [] };
+    apartarEscrituras(deposito, 'p1', [{ recurso: 'letras', id: LETRA_ID, contenido }], Date.now() - HORA);
+    const antes = await almacen.letras.leer(LETRA_ID);
+    await rescatarEscrituras(deposito, almacen);
+    expect(await almacen.letras.listar()).toEqual([antes]);
+  });
+
+  it('de una libreta en duda valen las palabras de los dos lados', async () => {
+    const palabra = (cual: string) => ({
+      palabra: cual,
+      silabas: [{ ataque: 'k', nucleo: 'a', coda: '', tonica: true }],
+    });
+    const [una, otra] = [palabra('casa'), palabra('caso')] as unknown as DatosDeLibreta['pronunciaciones'];
+    vi.spyOn(almacen.libretas, 'leer').mockResolvedValue({
+      id: LIBRETA_ID,
+      version: 0,
+      pendiente: true,
+      actualizadoEn: new Date().toISOString(),
+      datos: { nombre: 'Barrio', pronunciaciones: [una] as DatosDeLibreta['pronunciaciones'] },
+    });
+    const modificar = vi.spyOn(almacen.libretas, 'modificar').mockResolvedValue();
+    const pronunciaciones = [otra] as DatosDeLibreta['pronunciaciones'];
+    apartarEscrituras(
+      deposito,
+      'p1',
+      [{ recurso: 'libretas', id: LIBRETA_ID, pronunciaciones }],
+      Date.now() - HORA,
+    );
+    await rescatarEscrituras(deposito, almacen);
+    const cambiar = modificar.mock.calls[0]?.[1];
+    const guardadas = [una] as DatosDeLibreta['pronunciaciones'];
+    const cambiada = cambiar?.({ nombre: 'Barrio', pronunciaciones: guardadas });
+    expect(cambiada?.pronunciaciones).toEqual([una, otra]);
+  });
+
+  it('lo que no tiene dónde escribirse sigue apartado, y lo demás se recupera', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    apartarEscrituras(deposito, 'p1', [letraCon('perdida', LIBRETA_ID), letraCon('sana')], Date.now());
+    await rescatarEscrituras(deposito, almacen);
+    expect(await textoGuardado()).toBe('sana');
+    const queda = deposito.getItem(deposito.key(0) ?? '') ?? '';
+    expect(queda).toContain('perdida');
+    expect(queda).not.toContain('sana');
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it('sí gana a un guardado que terminaba en ese mismo momento', async () => {

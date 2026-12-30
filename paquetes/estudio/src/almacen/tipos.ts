@@ -123,8 +123,8 @@ export interface Coleccion<TDatos> {
   /** Crea el registro o reemplaza sus datos. */
   guardar(id: string, datos: TDatos): Promise<void>;
   /**
-   * Lee y escribe en una sola transacción. No hace nada si el registro no existe o se eliminó;
-   * si está dañado, falla en lugar de pisarlo.
+   * Lee y escribe en una sola transacción. Falla con `RegistroAusente` si no existe o se eliminó,
+   * y también si está dañado, en lugar de pisarlo.
    */
   modificar(id: string, cambiar: (datos: TDatos) => TDatos): Promise<void>;
   /** Borrado lógico: queda la marca, sin los datos. */
@@ -192,6 +192,8 @@ interface NovedadDe<R extends RecursoSincronizado> {
   readonly copiaId?: string;
   /** Se había borrado aquí, pero cambió en otro dispositivo y se conserva. */
   readonly recuperado?: true;
+  /** Se borró en otro dispositivo, pero tenía tomas que solo están aquí y se conserva. */
+  readonly conservada?: true;
   /** Deja el registro como si no hubiera llegado nada: el próximo envío dará conflicto. */
   readonly deshacer: () => Promise<void>;
 }
@@ -291,7 +293,12 @@ export interface Almacen {
   estaPorEstrenar(): Promise<boolean>;
   leerDispositivo(): Promise<EstadoDelDispositivo>;
   recordar(cambios: Partial<EstadoDelDispositivo>): Promise<void>;
-  /** Quita todos los registros y la cola, ya pasados a otra base. Queda lo propio del dispositivo. */
-  vaciar(): Promise<void>;
+  /** Una operación sobre las filas, tal como están. Solo para pasarlas de una base a otra. */
+  operar<T>(
+    modo: 'readonly' | 'readwrite',
+    tarea: (transaccion: IDBTransaction) => Promise<T>,
+  ): Promise<T>;
+  /** Aquí se copió lo de otra base y no se sabe si el traslado terminó. */
+  hayTrasladoSinTerminar(): Promise<boolean>;
   cerrar(): void;
 }

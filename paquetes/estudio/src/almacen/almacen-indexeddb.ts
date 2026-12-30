@@ -12,6 +12,7 @@ import {
   type Fila,
   type FilaDeCambio,
 } from './filas';
+import { RegistroAusente } from './motivo';
 import { RespaldoEnLaBase } from './respaldo';
 import { SincroniaLocal } from './sincronia';
 import type {
@@ -29,8 +30,10 @@ import type {
 import { VALIDADORES } from './validacion';
 
 const NOMBRE_DE_LA_BASE = 'rhymelab';
-const TODOS_LOS_RECURSOS = Object.keys(VALIDADORES) as RecursoLocal[];
+export const TODOS_LOS_RECURSOS = Object.keys(VALIDADORES) as RecursoLocal[];
 const CLAVE_DEL_DISPOSITIVO = 'estado';
+/** Lo que falta para saber si un traslado terminó. Lo escribe `cuenta/traslado.ts`. */
+export const CLAVE_DEL_TRASLADO = 'traslado';
 
 export interface OpcionesDelAlmacen {
   readonly nombre?: string;
@@ -76,7 +79,7 @@ class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurs
   ): Promise<void> {
     await this.#escribiendo([], async (transaccion) => {
       const previa = await leerFila(transaccion, this.#recurso, id);
-      if (previa === undefined || previa.eliminado) return;
+      if (previa === undefined || previa.eliminado) throw new RegistroAusente();
       const registro = this.#comprobar(previa);
       if (registro === undefined) throw new Error('El registro guardado está dañado.');
       const datos = this.#exigirValidos(cambiar(registro.datos));
@@ -220,23 +223,23 @@ class AlmacenIndexedDb implements Almacen {
   recordar(cambios: Partial<EstadoDelDispositivo>): Promise<void> {
     return enTransaccion(this.#base, ['dispositivo'], 'readwrite', async (transaccion) => {
       const juntos = { ...(await leerEstadoDelDispositivo(transaccion)), ...cambios };
-      const estado = Object.fromEntries(
-        Object.entries(juntos).filter(([, valor]) => valor !== undefined),
-      );
-      await esperar(transaccion.objectStore('dispositivo').put(estado, CLAVE_DEL_DISPOSITIVO));
+      await ponerEstadoDelDispositivo(transaccion, juntos);
     });
   }
 
-  async vaciar(): Promise<void> {
-    const registros = [...TODOS_LOS_RECURSOS, 'cambios', 'subidas'];
-    await enTransaccion(this.#base, [...registros, 'dispositivo'], 'readwrite', async (transaccion) => {
-      for (const nombre of registros) await esperar(transaccion.objectStore(nombre).clear());
-      const { vista, grabacion } = await leerEstadoDelDispositivo(transaccion);
-      const propio = { ...(vista && { vista }), ...(grabacion && { grabacion }) };
-      const dispositivo = transaccion.objectStore('dispositivo');
-      await esperar(dispositivo.clear());
-      await esperar(dispositivo.put(propio, CLAVE_DEL_DISPOSITIVO));
-    });
+  operar<T>(
+    modo: 'readonly' | 'readwrite',
+    tarea: (transaccion: IDBTransaction) => Promise<T>,
+  ): Promise<T> {
+    const almacenes = [...TODOS_LOS_RECURSOS, 'cambios', 'subidas', 'dispositivo'];
+    return enTransaccion(this.#base, almacenes, modo, tarea);
+  }
+
+  async hayTrasladoSinTerminar(): Promise<boolean> {
+    const marcas = await enTransaccion(this.#base, ['dispositivo'], 'readonly', (transaccion) =>
+      esperar(transaccion.objectStore('dispositivo').count(CLAVE_DEL_TRASLADO)),
+    );
+    return marcas > 0;
   }
 
   cerrar(): void {
@@ -244,7 +247,18 @@ class AlmacenIndexedDb implements Almacen {
   }
 }
 
-async function leerEstadoDelDispositivo(
+/** Los `undefined` no se guardan. */
+export async function ponerEstadoDelDispositivo(
+  transaccion: IDBTransaction,
+  estado: EstadoDelDispositivo,
+): Promise<void> {
+  const definido = Object.fromEntries(
+    Object.entries(estado).filter(([, valor]) => valor !== undefined),
+  );
+  await esperar(transaccion.objectStore('dispositivo').put(definido, CLAVE_DEL_DISPOSITIVO));
+}
+
+export async function leerEstadoDelDispositivo(
   transaccion: IDBTransaction,
 ): Promise<EstadoDelDispositivo> {
   const peticion = transaccion.objectStore('dispositivo').get(CLAVE_DEL_DISPOSITIVO) as IDBRequest<

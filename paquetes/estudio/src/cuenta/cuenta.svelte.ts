@@ -4,7 +4,7 @@ import type { ResumenDePendientes } from '../almacen/tipos';
 import type { CopiaLocal } from '../copia-local.svelte';
 import type { EstadosDeRespaldo } from '../respaldo/texto-de-estado';
 import type { EstadoDeCiclo } from '../sincronizacion/programador';
-import { guardarCuenta, leerCuenta } from './cuenta-guardada';
+import { guardarCuenta, leerCuenta, type PorTrasladar } from './cuenta-guardada';
 
 export type EstadoDeLaCuenta = EstadoDeCiclo | { readonly fase: 'sinCuenta' };
 
@@ -48,6 +48,14 @@ export class Cuenta {
     const { usuario } = this;
     const { almacen } = copia;
     if (usuario === null || almacen === null) return;
+    if (copia.faltaTrasladar) {
+      // Podría haber aquí algo copiado a medias: no debe subir.
+      this.estado = {
+        fase: 'error',
+        motivo: 'Tus letras no terminaron de pasar a la cuenta. Recarga la página.',
+      };
+      return;
+    }
     try {
       const { iniciarSincronizacion } = await import('../sincronizacion/servicio');
       this.#servicio = iniciarSincronizacion({ copia, almacen, cuenta: this, usuario });
@@ -66,12 +74,9 @@ export class Cuenta {
     await this.#servicio.ponerAlDia();
   }
 
-  /** Vale desde la próxima carga de la página. */
-  recordar(usuario: Usuario | null): void {
-    if (this.#deposito === null) {
-      throw new Error('Este navegador no permite recordar tu cuenta. Revisa sus permisos.');
-    }
-    guardarCuenta(this.#deposito, usuario);
+  /** Vale desde la próxima carga de la página. Falla si el navegador no deja guardarlo. */
+  recordar(usuario: Usuario | null, porTrasladar?: PorTrasladar): void {
+    guardarCuenta(this.#deposito, usuario, porTrasladar);
   }
 
   /** Otra pestaña ingresó o salió: esta sigue mostrando los datos de antes. */

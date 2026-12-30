@@ -289,8 +289,13 @@ describe('borrado lógico', () => {
   it('un guardado atrasado no revive lo borrado', async () => {
     await almacen.letras.guardar(LETRA_ID, LETRA);
     await almacen.letras.borrar(LETRA_ID);
-    await almacen.letras.modificar(LETRA_ID, (datos) => datos);
+    await expect(almacen.letras.modificar(LETRA_ID, (datos) => datos)).rejects.toThrow('Ya no existe');
     expect(await almacen.letras.leer(LETRA_ID)).toBeUndefined();
+  });
+
+  it('modificar lo que nunca se guardó falla: no hay dónde escribirlo', async () => {
+    await expect(almacen.letras.modificar(LETRA_ID, () => LETRA)).rejects.toThrow('Ya no existe');
+    expect(await almacen.cambios.tomar('letras')).toEqual([]);
   });
 
   it('borrar una libreta borra sus letras y ninguna otra', async () => {

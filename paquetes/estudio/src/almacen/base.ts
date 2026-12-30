@@ -41,6 +41,7 @@ export function abrirBase(
       for (const migrar of migraciones.slice(oldVersion)) migrar(base, transaccion);
     };
     peticion.onerror = () => fallar(falloDe(peticion.error, 'No se pudo abrir la base local.'));
+    // Sin `onblocked`: si otra pestaña tarda en cerrar su conexión, solo se espera.
     peticion.onsuccess = () => {
       const base = peticion.result;
       // Sin esto, una pestaña vieja impediría para siempre abrir la app actualizada en otra.
