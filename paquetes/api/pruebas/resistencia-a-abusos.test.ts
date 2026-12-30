@@ -15,6 +15,9 @@ import {
   libretaDePrueba,
   MINUTO,
   ORIGEN,
+  pistaDePrueba,
+  subirArchivo,
+  tomaDePrueba,
   type Entorno,
   type UsuarioDePrueba,
 } from './ayudas';
@@ -410,10 +413,13 @@ describe('S1: migraciones', () => {
     });
     await ana.enviar('letras', { id, versionConocida: 0, datos });
     await ana.enviar('letras', { id, versionConocida: 0, datos });
-    await entorno.bd.execute(sql`
-      insert into pista values (${ana.id}, ${id}, ${`p-${id}`}, 'b', 'audio/mpeg', 1, 1, 90, 4, 4, 0, 1, 1, now(), now())`);
-    await entorno.bd.execute(sql`
-      insert into toma values (${ana.id}, ${id}, ${id}, ${id}, ${`t-${id}`}, 't', 'audio/webm', 1, 1, 1, 1, now(), now())`);
+    const dePista = await subirArchivo(entorno, ana, 'pista');
+    await ana.enviar('pistas', { id, versionConocida: 0, datos: pistaDePrueba(dePista) });
+    const deToma = await subirArchivo(entorno, ana, 'toma');
+    await ana.enviar('tomas', { id, versionConocida: 0, datos: tomaDePrueba(id, deToma) });
+    for (const tabla of [esquema.pista, esquema.toma]) {
+      expect(await entorno.bd.$count(tabla, eq(tabla.usuarioId, ana.id))).toBe(1);
+    }
     await entorno.bd.execute(sql`
       insert into enlace_compartido values (${ana.id}, ${id}, ${id}, ${id}, now())`);
 

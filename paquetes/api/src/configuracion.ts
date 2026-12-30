@@ -11,11 +11,26 @@ const puerto = v.pipe(
   v.maxValue(65_535),
 );
 
+const MENSAJE_DE_ORIGEN = 'debe ser solo el origen, sin barra final';
 const origen = v.pipe(
   v.string('falta el origen de la app'),
   v.url('debe ser una URL'),
-  v.check((url) => new URL(url).origin === url, 'debe ser solo el origen, sin barra final'),
+  v.check((url) => new URL(url).origin === url, MENSAJE_DE_ORIGEN),
 );
+
+/** Variable que puede faltar o estar vacía. */
+function opcional(patron: RegExp, mensaje: string) {
+  const cumple = (valor: string) => valor === '' || patron.test(valor);
+  return v.optional(v.pipe(v.string(), v.check(cumple, mensaje)), '');
+}
+
+const VARIABLES_DE_ALMACEN = [
+  'ALMACEN_PUNTO_DE_ACCESO',
+  'ALMACEN_REGION',
+  'ALMACEN_BUCKET',
+  'ALMACEN_CLAVE_DE_ACCESO',
+  'ALMACEN_CLAVE_SECRETA',
+] as const;
 
 const esquemaDeEntorno = v.pipe(
   v.object({
@@ -41,6 +56,32 @@ const esquemaDeEntorno = v.pipe(
     ),
     SIN_PROXY: v.optional(v.picklist(['si', 'no'], 'debe ser «si» o «no»'), 'no'),
     DIRECTORIO_APP: v.optional(v.string(), ''),
+    ALMACEN_PUNTO_DE_ACCESO: v.optional(v.union([v.literal(''), origen], MENSAJE_DE_ORIGEN), ''),
+    ALMACEN_REGION: opcional(/^[a-z\d-]+$/, 'debe ser una región, como us-east-1'),
+    ALMACEN_BUCKET: opcional(/^[a-z\d][a-z\d-]{1,61}[a-z\d]$/, 'no es un nombre de bucket'),
+    ALMACEN_CLAVE_DE_ACCESO: opcional(/^[\w-]+$/, 'no es una clave de acceso'),
+    ALMACEN_CLAVE_SECRETA: opcional(/^\S+$/, 'no puede llevar espacios'),
+  }),
+  v.forward(
+    v.check(
+      ({ ENTORNO, ALMACEN_PUNTO_DE_ACCESO: punto }) =>
+        ENTORNO !== 'produccion' || punto === '' || punto.startsWith('https://'),
+      'debe usar https en producción',
+    ),
+    ['ALMACEN_PUNTO_DE_ACCESO'],
+  ),
+  // Con unas sí y otras no, la biblioteca quedaría apagada sin que nadie lo note.
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (!dataset.typed) return;
+    const entorno = dataset.value;
+    const faltantes = VARIABLES_DE_ALMACEN.filter((nombre) => entorno[nombre] === '');
+    if (faltantes.length === VARIABLES_DE_ALMACEN.length) return;
+    for (const nombre of faltantes) {
+      const path: [v.ObjectPathItem] = [
+        { type: 'object', origin: 'value', input: entorno, key: nombre, value: '' },
+      ];
+      addIssue({ message: 'falta; define las cinco variables ALMACEN_ o ninguna', path });
+    }
   }),
   v.forward(
     v.check(
@@ -81,7 +122,19 @@ export interface ConfiguracionDeApp {
   readonly directorioApp: string;
 }
 
+/** Almacenamiento compatible con S3 donde van las pistas y las tomas. */
+export interface ConfiguracionDeAlmacenamiento {
+  /** Origen del servicio, sin el bucket: `https://s3.wasabisys.com`. */
+  readonly puntoDeAcceso: string;
+  readonly region: string;
+  readonly bucket: string;
+  readonly claveDeAcceso: string;
+  readonly claveSecreta: string;
+}
+
 export interface Configuracion extends ConfiguracionDeApp {
+  /** Sin él, la API funciona sin la biblioteca en la nube. */
+  readonly almacenamiento?: ConfiguracionDeAlmacenamiento | undefined;
   readonly puerto: number;
   readonly anfitrion: string;
   readonly urlBaseDeDatos: string;
@@ -108,6 +161,23 @@ export function leerConfiguracion(entorno: Record<string, string | undefined>): 
     origenApp: valores.ORIGEN_APP,
     cabeceraIp: valores.CABECERA_IP,
     directorioApp: valores.DIRECTORIO_APP,
+    almacenamiento: leerAlmacenamiento(valores),
+  };
+}
+
+type VariablesDeAlmacen = Record<(typeof VARIABLES_DE_ALMACEN)[number], string>;
+
+/** Las cinco llegan completas o vacías: ya lo comprobó el esquema. */
+function leerAlmacenamiento(
+  valores: VariablesDeAlmacen,
+): ConfiguracionDeAlmacenamiento | undefined {
+  if (valores.ALMACEN_PUNTO_DE_ACCESO === '') return undefined;
+  return {
+    puntoDeAcceso: valores.ALMACEN_PUNTO_DE_ACCESO,
+    region: valores.ALMACEN_REGION,
+    bucket: valores.ALMACEN_BUCKET,
+    claveDeAcceso: valores.ALMACEN_CLAVE_DE_ACCESO,
+    claveSecreta: valores.ALMACEN_CLAVE_SECRETA,
   };
 }
 

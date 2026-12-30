@@ -9,6 +9,7 @@ import {
   libreta,
   rimaManual,
   rimaManualRango,
+  toma,
 } from '../bd/esquema';
 import { normalizar } from '../busqueda/normalizar';
 import { agruparPor, marcasDeFila, type Almacen, type MarcasDeGuardado } from './almacen';
@@ -134,11 +135,12 @@ export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
     await acceso.indexarLetra(id, normalizar(titulo), normalizar(texto));
   },
 
-  /** Recuperar una letra eliminada no debe volver a publicarla. */
-  alEliminar(acceso, id, ahora) {
+  /** Recuperar una letra eliminada no debe volver a publicarla. Sus tomas se van con ella. */
+  async alEliminar(acceso, id, ahora) {
     const { letraId, revocadoEn } = enlaceCompartido;
     const activos = sql`${eq(letraId, id)} and ${isNull(revocadoEn)}`;
-    return acceso.actualizar(enlaceCompartido, { revocadoEn: ahora }, activos);
+    await acceso.actualizar(enlaceCompartido, { revocadoEn: ahora }, activos);
+    await acceso.eliminarTomas(eq(toma.letraId, id), ahora);
   },
 
   async revisar(acceso, { libretaId, texto }) {

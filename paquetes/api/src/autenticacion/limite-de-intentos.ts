@@ -25,6 +25,16 @@ export function limitesDeBusqueda(usuarioId: string): Limite[] {
   return [{ clave: `busqueda:usuario:${usuarioId}`, maximo: 300, ventana: 5 * MINUTO }];
 }
 
+/** URL para subir archivos. Alcanza para respaldar de a poco una biblioteca entera. */
+export function limitesDeSubidas(usuarioId: string): Limite[] {
+  return [{ clave: `subidas:usuario:${usuarioId}`, maximo: 120, ventana: 60 * MINUTO }];
+}
+
+/** URL para descargar archivos: un dispositivo nuevo pide muchas seguidas. */
+export function limitesDeDescargas(usuarioId: string): Limite[] {
+  return [{ clave: `descargas:usuario:${usuarioId}`, maximo: 300, ventana: 15 * MINUTO }];
+}
+
 /** Aperturas de enlaces compartidos, existan o no. */
 export function limitesDeLetraCompartida(ip: string): Limite[] {
   return [{ clave: `letra-compartida:ip:${ip}`, maximo: 120, ventana: 5 * MINUTO }];

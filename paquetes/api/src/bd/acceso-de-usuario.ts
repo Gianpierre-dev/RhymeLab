@@ -3,11 +3,13 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { BaseDeDatos } from './conexion';
 import { consultaDeLetras, type BusquedaDeLetras } from './consulta-de-letras';
 import {
+  archivo,
   enlaceCompartido,
   letra,
   letraBusqueda,
   letraVersion,
   secuenciaCambios,
+  toma,
 } from './esquema';
 
 /** Tabla cuyas filas pertenecen a un usuario. */
@@ -98,10 +100,20 @@ export class AccesoDeUsuario {
     return this.#bd.$count(tabla, this.#propias(tabla, donde));
   }
 
+  /** Suma de una columna numérica; 0 si no hay filas. */
+  async sumar(tabla: TablaDeUsuario, columna: PgColumn, donde?: SQL): Promise<number> {
+    const [fila] = await this.#bd
+      .select({ total: sql`coalesce(sum(${columna}), 0)`.mapWith(Number) })
+      .from(tabla)
+      .where(this.#propias(tabla, donde));
+    return fila?.total ?? 0;
+  }
+
   /**
    * Marca como eliminadas las letras vigentes de una libreta. Cada una recibe una
    * versión y un número de cambio propios, para que llegue a los otros dispositivos.
-   * También revoca sus enlaces: recuperar una letra no debe volver a publicarla.
+   * También revoca sus enlaces: recuperar una letra no debe volver a publicarla. Y
+   * elimina sus tomas, que ocupan espacio.
    */
   async eliminarLetrasDe(libretaId: string, ahora: Date): Promise<void> {
     const vigentes = this.#propias(
@@ -116,26 +128,47 @@ export class AccesoDeUsuario {
       { revocadoEn: ahora },
       sql`${isNull(enlaceCompartido.revocadoEn)} and ${inArray(enlaceCompartido.letraId, idsVigentes)}`,
     );
-    const anterior = (await this.reservarCambio(cantidad)) - cantidad;
+    await this.eliminarTomas(inArray(toma.letraId, idsVigentes), ahora);
+    await this.#marcarEliminadas(letra, vigentes, cantidad, ahora);
+  }
 
+  /** Marca como eliminadas las tomas vigentes que cumplan la condición y suelta sus archivos. */
+  async eliminarTomas(donde: SQL, ahora: Date): Promise<void> {
+    const vigentes = this.#propias(toma, sql`${donde} and ${toma.eliminadoEn} is null`);
+    const cantidad = await this.#bd.$count(toma, vigentes);
+    if (cantidad === 0) return;
+    const archivos = this.#bd.select({ id: toma.archivoId }).from(toma).where(vigentes);
+    await this.actualizar(archivo, { borrarDesde: ahora }, inArray(archivo.id, archivos));
+    await this.#bd.update(toma).set({ archivoId: null }).where(vigentes);
+    await this.#marcarEliminadas(toma, vigentes, cantidad, ahora);
+  }
+
+  /** `cantidad` es la de filas vigentes: cada una recibe su propio número de cambio. */
+  async #marcarEliminadas(
+    tabla: typeof letra | typeof toma,
+    vigentes: SQL,
+    cantidad: number,
+    ahora: Date,
+  ): Promise<void> {
+    const anterior = (await this.reservarCambio(cantidad)) - cantidad;
     const numeradas = this.#bd
       .select({
-        id: letra.id,
-        lugar: sql<number>`row_number() over (order by ${letra.cambio})`.as('lugar'),
+        id: tabla.id,
+        lugar: sql<number>`row_number() over (order by ${tabla.cambio})`.as('lugar'),
       })
-      .from(letra)
+      .from(tabla)
       .where(vigentes)
       .as('numeradas');
     await this.#bd
-      .update(letra)
+      .update(tabla)
       .set({
-        version: sql`${letra.version} + 1`,
+        version: sql`${tabla.version} + 1`,
         cambio: sql`${anterior}::bigint + ${numeradas.lugar}`,
         actualizadoEn: ahora,
         eliminadoEn: ahora,
       })
       .from(numeradas)
-      .where(this.#propias(letra, eq(letra.id, numeradas.id)));
+      .where(this.#propias(tabla, eq(tabla.id, numeradas.id)));
   }
 
   /** Actualiza las palabras por las que se encuentra una letra. Llegan ya normalizadas. */

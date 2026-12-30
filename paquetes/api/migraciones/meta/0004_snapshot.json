@@ -1,0 +1,2661 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.acento_forzado": {
+      "name": "acento_forzado",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fin": {
+          "name": "fin",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tonica": {
+          "name": "tonica",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "acento_forzado_letra_fk": {
+          "name": "acento_forzado_letra_fk",
+          "tableFrom": "acento_forzado",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "acento_forzado_pk": {
+          "name": "acento_forzado_pk",
+          "columns": [
+            "usuario_id",
+            "letra_id",
+            "orden"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "acento_forzado_valido": {
+          "name": "acento_forzado_valido",
+          "value": "\"acento_forzado\".\"inicio\" >= 0 and \"acento_forzado\".\"inicio\" < \"acento_forzado\".\"fin\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ajuste_usuario": {
+      "name": "ajuste_usuario",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "perfil": {
+          "name": "perfil",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tolerancia": {
+          "name": "tolerancia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alcance_versos": {
+          "name": "alcance_versos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ajuste_usuario_usuario_id_usuario_id_fk": {
+          "name": "ajuste_usuario_usuario_id_usuario_id_fk",
+          "tableFrom": "ajuste_usuario",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "ajuste_usuario_pk": {
+          "name": "ajuste_usuario_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "ajuste_usuario_unico": {
+          "name": "ajuste_usuario_unico",
+          "nullsNotDistinct": false,
+          "columns": [
+            "usuario_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ajuste_usuario_perfil_valido": {
+          "name": "ajuste_usuario_perfil_valido",
+          "value": "\"ajuste_usuario\".\"perfil\" in ('latino', 'castellano', 'caribeno')"
+        },
+        "ajuste_usuario_tolerancia_valida": {
+          "name": "ajuste_usuario_tolerancia_valida",
+          "value": "\"ajuste_usuario\".\"tolerancia\" in ('estricta', 'flexible')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.archivo": {
+      "name": "archivo",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clave": {
+          "name": "clave",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clase": {
+          "name": "clase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo_mime": {
+          "name": "tipo_mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tamano_bytes": {
+          "name": "tamano_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmado_en": {
+          "name": "confirmado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vence_en": {
+          "name": "vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "borrar_desde": {
+          "name": "borrar_desde",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "archivo_usuario_id_usuario_id_fk": {
+          "name": "archivo_usuario_id_usuario_id_fk",
+          "tableFrom": "archivo",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "archivo_pk": {
+          "name": "archivo_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "archivo_clave_unique": {
+          "name": "archivo_clave_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "clave"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "archivo_clase_valida": {
+          "name": "archivo_clase_valida",
+          "value": "\"archivo\".\"clase\" in ('pista', 'toma')"
+        },
+        "archivo_tamano_valido": {
+          "name": "archivo_tamano_valido",
+          "value": "\"archivo\".\"tamano_bytes\" >= 0"
+        },
+        "archivo_reserva_vence": {
+          "name": "archivo_reserva_vence",
+          "value": "\"archivo\".\"confirmado_en\" is not null or \"archivo\".\"vence_en\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cambio_aplicado": {
+      "name": "cambio_aplicado",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recurso": {
+          "name": "recurso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registro_id": {
+          "name": "registro_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "copia_id": {
+          "name": "copia_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "huella": {
+          "name": "huella",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "cambio_aplicado_fecha_idx": {
+          "name": "cambio_aplicado_fecha_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "creado_en",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cambio_aplicado_usuario_id_usuario_id_fk": {
+          "name": "cambio_aplicado_usuario_id_usuario_id_fk",
+          "tableFrom": "cambio_aplicado",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cambio_aplicado_pk": {
+          "name": "cambio_aplicado_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cambio_aplicado_recurso_valido": {
+          "name": "cambio_aplicado_recurso_valido",
+          "value": "\"cambio_aplicado\".\"recurso\" in ('libretas', 'letras', 'ajustes', 'sesiones', 'estimulos', 'pistas', 'tomas')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cuenta": {
+      "name": "cuenta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuenta_externa_id": {
+          "name": "cuenta_externa_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proveedor_id": {
+          "name": "proveedor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_acceso": {
+          "name": "token_acceso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_renovacion": {
+          "name": "token_renovacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_identidad": {
+          "name": "token_identidad",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_acceso_vence_en": {
+          "name": "token_acceso_vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_renovacion_vence_en": {
+          "name": "token_renovacion_vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alcance": {
+          "name": "alcance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contrasena": {
+          "name": "contrasena",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cuenta_usuario_idx": {
+          "name": "cuenta_usuario_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cuenta_usuario_id_usuario_id_fk": {
+          "name": "cuenta_usuario_id_usuario_id_fk",
+          "tableFrom": "cuenta",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.enlace_compartido": {
+      "name": "enlace_compartido",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resumen_token": {
+          "name": "resumen_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vence_en": {
+          "name": "vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revocado_en": {
+          "name": "revocado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "enlace_compartido_letra_idx": {
+          "name": "enlace_compartido_letra_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "letra_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "enlace_compartido_usuario_id_usuario_id_fk": {
+          "name": "enlace_compartido_usuario_id_usuario_id_fk",
+          "tableFrom": "enlace_compartido",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "enlace_compartido_letra_fk": {
+          "name": "enlace_compartido_letra_fk",
+          "tableFrom": "enlace_compartido",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "enlace_compartido_pk": {
+          "name": "enlace_compartido_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "enlace_compartido_resumen_token_unique": {
+          "name": "enlace_compartido_resumen_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "resumen_token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.estimulo": {
+      "name": "estimulo",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modo": {
+          "name": "modo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "estimulo_cambio_idx": {
+          "name": "estimulo_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "estimulo_usuario_id_usuario_id_fk": {
+          "name": "estimulo_usuario_id_usuario_id_fk",
+          "tableFrom": "estimulo",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "estimulo_pk": {
+          "name": "estimulo_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "estimulo_modo_valido": {
+          "name": "estimulo_modo_valido",
+          "value": "\"estimulo\".\"modo\" in ('palabras', 'conceptos', 'terminaciones', 'situaciones')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.letra": {
+      "name": "letra",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "libreta_id": {
+          "name": "libreta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "copia_de": {
+          "name": "copia_de",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "letra_cambio_idx": {
+          "name": "letra_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "letra_libreta_fk": {
+          "name": "letra_libreta_fk",
+          "tableFrom": "letra",
+          "tableTo": "libreta",
+          "columnsFrom": [
+            "usuario_id",
+            "libreta_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "letra_copia_de_fk": {
+          "name": "letra_copia_de_fk",
+          "tableFrom": "letra",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "copia_de"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "letra_pk": {
+          "name": "letra_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.letra_busqueda": {
+      "name": "letra_busqueda",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "palabras": {
+          "name": "palabras",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "letra_busqueda_palabras_idx": {
+          "name": "letra_busqueda_palabras_idx",
+          "columns": [
+            {
+              "expression": "palabras",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "letra_busqueda_letra_fk": {
+          "name": "letra_busqueda_letra_fk",
+          "tableFrom": "letra_busqueda",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "letra_busqueda_pk": {
+          "name": "letra_busqueda_pk",
+          "columns": [
+            "usuario_id",
+            "letra_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.letra_version": {
+      "name": "letra_version",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "letra_version_letra_fk": {
+          "name": "letra_version_letra_fk",
+          "tableFrom": "letra_version",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "letra_version_pk": {
+          "name": "letra_version_pk",
+          "columns": [
+            "usuario_id",
+            "letra_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.libreta": {
+      "name": "libreta",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "libreta_cambio_idx": {
+          "name": "libreta_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "libreta_usuario_id_usuario_id_fk": {
+          "name": "libreta_usuario_id_usuario_id_fk",
+          "tableFrom": "libreta",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "libreta_pk": {
+          "name": "libreta_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.limite_intentos": {
+      "name": "limite_intentos",
+      "schema": "",
+      "columns": {
+        "clave": {
+          "name": "clave",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "cantidad": {
+          "name": "cantidad",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vence_en": {
+          "name": "vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "limite_intentos_vence_idx": {
+          "name": "limite_intentos_vence_idx",
+          "columns": [
+            {
+              "expression": "vence_en",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.palabra_rima": {
+      "name": "palabra_rima",
+      "schema": "",
+      "columns": {
+        "palabra": {
+          "name": "palabra",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idioma": {
+          "name": "idioma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "silabas": {
+          "name": "silabas",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clave_consonante": {
+          "name": "clave_consonante",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clave_asonante": {
+          "name": "clave_asonante",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "frecuencia": {
+          "name": "frecuencia",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "palabra_rima_consonante_idx": {
+          "name": "palabra_rima_consonante_idx",
+          "columns": [
+            {
+              "expression": "clave_consonante",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "frecuencia",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "palabra",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idioma",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "silabas",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "palabra_rima_asonante_idx": {
+          "name": "palabra_rima_asonante_idx",
+          "columns": [
+            {
+              "expression": "clave_asonante",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "frecuencia",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "palabra",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idioma",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "silabas",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "palabra_rima_pk": {
+          "name": "palabra_rima_pk",
+          "columns": [
+            "palabra",
+            "idioma"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "palabra_rima_idioma_valido": {
+          "name": "palabra_rima_idioma_valido",
+          "value": "\"palabra_rima\".\"idioma\" in ('espanol', 'ingles')"
+        },
+        "palabra_rima_silabas_validas": {
+          "name": "palabra_rima_silabas_validas",
+          "value": "\"palabra_rima\".\"silabas\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pista": {
+      "name": "pista",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archivo_id": {
+          "name": "archivo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duracion_segundos": {
+          "name": "duracion_segundos",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bpm": {
+          "name": "bpm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compas_pulsos": {
+          "name": "compas_pulsos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compas_figura": {
+          "name": "compas_figura",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "primer_tiempo_segundos": {
+          "name": "primer_tiempo_segundos",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "pista_archivo_idx": {
+          "name": "pista_archivo_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "archivo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pista_cambio_idx": {
+          "name": "pista_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pista_usuario_id_usuario_id_fk": {
+          "name": "pista_usuario_id_usuario_id_fk",
+          "tableFrom": "pista",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pista_archivo_fk": {
+          "name": "pista_archivo_fk",
+          "tableFrom": "pista",
+          "tableTo": "archivo",
+          "columnsFrom": [
+            "usuario_id",
+            "archivo_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pista_pk": {
+          "name": "pista_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pista_bpm_valido": {
+          "name": "pista_bpm_valido",
+          "value": "\"pista\".\"bpm\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pronunciacion_silaba": {
+      "name": "pronunciacion_silaba",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "libreta_id": {
+          "name": "libreta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "palabra": {
+          "name": "palabra",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fonemas": {
+          "name": "fonemas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nucleo": {
+          "name": "nucleo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tonica": {
+          "name": "tonica",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letras": {
+          "name": "letras",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pronunciacion_silaba_palabra_fk": {
+          "name": "pronunciacion_silaba_palabra_fk",
+          "tableFrom": "pronunciacion_silaba",
+          "tableTo": "pronunciacion_usuario",
+          "columnsFrom": [
+            "usuario_id",
+            "libreta_id",
+            "palabra"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "libreta_id",
+            "palabra"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pronunciacion_silaba_pk": {
+          "name": "pronunciacion_silaba_pk",
+          "columns": [
+            "usuario_id",
+            "libreta_id",
+            "palabra",
+            "orden"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "pronunciacion_silaba_nucleo_valido": {
+          "name": "pronunciacion_silaba_nucleo_valido",
+          "value": "\"pronunciacion_silaba\".\"nucleo\" in ('a', 'e', 'i', 'o', 'u')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.pronunciacion_usuario": {
+      "name": "pronunciacion_usuario",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "libreta_id": {
+          "name": "libreta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "palabra": {
+          "name": "palabra",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "pronunciacion_usuario_libreta_fk": {
+          "name": "pronunciacion_usuario_libreta_fk",
+          "tableFrom": "pronunciacion_usuario",
+          "tableTo": "libreta",
+          "columnsFrom": [
+            "usuario_id",
+            "libreta_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pronunciacion_usuario_pk": {
+          "name": "pronunciacion_usuario_pk",
+          "columns": [
+            "usuario_id",
+            "libreta_id",
+            "palabra"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rima_manual": {
+      "name": "rima_manual",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rima_manual_letra_fk": {
+          "name": "rima_manual_letra_fk",
+          "tableFrom": "rima_manual",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "rima_manual_pk": {
+          "name": "rima_manual_pk",
+          "columns": [
+            "usuario_id",
+            "letra_id",
+            "orden"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.rima_manual_rango": {
+      "name": "rima_manual_rango",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rima_orden": {
+          "name": "rima_orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fin": {
+          "name": "fin",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rima_manual_rango_rima_fk": {
+          "name": "rima_manual_rango_rima_fk",
+          "tableFrom": "rima_manual_rango",
+          "tableTo": "rima_manual",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id",
+            "rima_orden"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "letra_id",
+            "orden"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "rima_manual_rango_pk": {
+          "name": "rima_manual_rango_pk",
+          "columns": [
+            "usuario_id",
+            "letra_id",
+            "rima_orden",
+            "orden"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "rima_manual_rango_valido": {
+          "name": "rima_manual_rango_valido",
+          "value": "\"rima_manual_rango\".\"inicio\" >= 0 and \"rima_manual_rango\".\"inicio\" < \"rima_manual_rango\".\"fin\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.secuencia_cambios": {
+      "name": "secuencia_cambios",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ultimo": {
+          "name": "ultimo",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "secuencia_cambios_usuario_id_usuario_id_fk": {
+          "name": "secuencia_cambios_usuario_id_usuario_id_fk",
+          "tableFrom": "secuencia_cambios",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sesion": {
+      "name": "sesion",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vence_en": {
+          "name": "vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direccion_ip": {
+          "name": "direccion_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agente": {
+          "name": "agente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sesion_usuario_idx": {
+          "name": "sesion_usuario_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sesion_usuario_id_usuario_id_fk": {
+          "name": "sesion_usuario_id_usuario_id_fk",
+          "tableFrom": "sesion",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sesion_token_unique": {
+          "name": "sesion_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sesion_entrenamiento": {
+      "name": "sesion_entrenamiento",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modo": {
+          "name": "modo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intervalo_unidad": {
+          "name": "intervalo_unidad",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intervalo_cada": {
+          "name": "intervalo_cada",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "iniciada_en": {
+          "name": "iniciada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finalizada_en": {
+          "name": "finalizada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duracion_segundos": {
+          "name": "duracion_segundos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sesion_entrenamiento_cambio_idx": {
+          "name": "sesion_entrenamiento_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sesion_entrenamiento_inicio_idx": {
+          "name": "sesion_entrenamiento_inicio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "iniciada_en",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sesion_entrenamiento_usuario_id_usuario_id_fk": {
+          "name": "sesion_entrenamiento_usuario_id_usuario_id_fk",
+          "tableFrom": "sesion_entrenamiento",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sesion_entrenamiento_pk": {
+          "name": "sesion_entrenamiento_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sesion_entrenamiento_modo_valido": {
+          "name": "sesion_entrenamiento_modo_valido",
+          "value": "\"sesion_entrenamiento\".\"modo\" in ('palabras', 'conceptos', 'terminaciones', 'situaciones')"
+        },
+        "sesion_entrenamiento_unidad_valida": {
+          "name": "sesion_entrenamiento_unidad_valida",
+          "value": "\"sesion_entrenamiento\".\"intervalo_unidad\" in ('compases', 'segundos')"
+        },
+        "sesion_entrenamiento_intervalo_valido": {
+          "name": "sesion_entrenamiento_intervalo_valido",
+          "value": "\"sesion_entrenamiento\".\"intervalo_cada\" > 0"
+        },
+        "sesion_entrenamiento_duracion_valida": {
+          "name": "sesion_entrenamiento_duracion_valida",
+          "value": "\"sesion_entrenamiento\".\"duracion_segundos\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sesion_estimulo": {
+      "name": "sesion_estimulo",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sesion_id": {
+          "name": "sesion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orden": {
+          "name": "orden",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sesion_estimulo_sesion_fk": {
+          "name": "sesion_estimulo_sesion_fk",
+          "tableFrom": "sesion_estimulo",
+          "tableTo": "sesion_entrenamiento",
+          "columnsFrom": [
+            "usuario_id",
+            "sesion_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "sesion_estimulo_pk": {
+          "name": "sesion_estimulo_pk",
+          "columns": [
+            "usuario_id",
+            "sesion_id",
+            "orden"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.toma": {
+      "name": "toma",
+      "schema": "",
+      "columns": {
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra_id": {
+          "name": "letra_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "archivo_id": {
+          "name": "archivo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duracion_segundos": {
+          "name": "duracion_segundos",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio_de_pista": {
+          "name": "inicio_de_pista",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latencia": {
+          "name": "latencia",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "desfase": {
+          "name": "desfase",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grabada_en": {
+          "name": "grabada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beat_nombre": {
+          "name": "beat_nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "beat_duracion": {
+          "name": "beat_duracion",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bpm": {
+          "name": "bpm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compas_pulsos": {
+          "name": "compas_pulsos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "compas_figura": {
+          "name": "compas_figura",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "primer_tiempo_segundos": {
+          "name": "primer_tiempo_segundos",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "loop_activo": {
+          "name": "loop_activo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "loop_compas_inicial": {
+          "name": "loop_compas_inicial",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "loop_compases": {
+          "name": "loop_compases",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "velocidad": {
+          "name": "velocidad",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tono": {
+          "name": "tono",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cambio": {
+          "name": "cambio",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminado_en": {
+          "name": "eliminado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "toma_archivo_idx": {
+          "name": "toma_archivo_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "archivo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "toma_cambio_idx": {
+          "name": "toma_cambio_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cambio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "toma_letra_idx": {
+          "name": "toma_letra_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "letra_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "toma_usuario_id_usuario_id_fk": {
+          "name": "toma_usuario_id_usuario_id_fk",
+          "tableFrom": "toma",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "toma_letra_fk": {
+          "name": "toma_letra_fk",
+          "tableFrom": "toma",
+          "tableTo": "letra",
+          "columnsFrom": [
+            "usuario_id",
+            "letra_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "toma_archivo_fk": {
+          "name": "toma_archivo_fk",
+          "tableFrom": "toma",
+          "tableTo": "archivo",
+          "columnsFrom": [
+            "usuario_id",
+            "archivo_id"
+          ],
+          "columnsTo": [
+            "usuario_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "toma_pk": {
+          "name": "toma_pk",
+          "columns": [
+            "usuario_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "toma_bpm_valido": {
+          "name": "toma_bpm_valido",
+          "value": "\"toma\".\"bpm\" > 0"
+        },
+        "toma_beat_valido": {
+          "name": "toma_beat_valido",
+          "value": "(\"toma\".\"beat_nombre\" is null) = (\"toma\".\"beat_duracion\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usuario": {
+      "name": "usuario",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verificado": {
+          "name": "email_verificado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "imagen": {
+          "name": "imagen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usuario_email_unique": {
+          "name": "usuario_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verificacion": {
+      "name": "verificacion",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "identificador": {
+          "name": "identificador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vence_en": {
+          "name": "vence_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizado_en": {
+          "name": "actualizado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verificacion_identificador_idx": {
+          "name": "verificacion_identificador_idx",
+          "columns": [
+            {
+              "expression": "identificador",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "id": "f23b6536-7378-478d-b4eb-c3777cbc3971",
+  "prevId": "9875b348-c09f-4e36-879b-2982c2b8af5c"
+}

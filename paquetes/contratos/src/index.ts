@@ -1,4 +1,5 @@
 export * from './ajuste';
+export * from './biblioteca';
 export * from './busqueda';
 export * from './compartir';
 export { CUOTAS, esquemaIdentificador, LIMITES } from './comun';

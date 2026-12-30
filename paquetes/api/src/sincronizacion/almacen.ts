@@ -1,13 +1,30 @@
 import type { MotivoDeRechazo } from '@rhymelab/contratos';
 import type { AccesoDeUsuario, Fila } from '../bd/acceso-de-usuario';
-import type { ajusteUsuario, estimulo, letra, libreta, sesionEntrenamiento } from '../bd/esquema';
+import type {
+  ajusteUsuario,
+  estimulo,
+  letra,
+  libreta,
+  pista,
+  sesionEntrenamiento,
+  toma,
+} from '../bd/esquema';
 
 export type TablaSincronizada =
   | typeof ajusteUsuario
   | typeof estimulo
   | typeof letra
   | typeof libreta
-  | typeof sesionEntrenamiento;
+  | typeof pista
+  | typeof sesionEntrenamiento
+  | typeof toma;
+
+/** Lo que rodea a unos datos que se quieren guardar. */
+export interface SituacionDeGuardado<T extends TablaSincronizada> {
+  /** Fila que se va a reemplazar; sin ella, el registro es nuevo. */
+  readonly previa: Fila<T> | undefined;
+  readonly ahora: Date;
+}
 
 /** Marcas que pone el servidor en cada guardado. */
 export interface MarcasDeGuardado {
@@ -34,7 +51,11 @@ export interface Almacen<T extends TablaSincronizada, TDatos> {
     previa: Fila<T> | undefined,
   ): Promise<void>;
   /** Motivo por el que estos datos no se pueden guardar, si lo hay. */
-  revisar?(acceso: AccesoDeUsuario, datos: TDatos): Promise<MotivoDeRechazo | null>;
+  revisar?(
+    acceso: AccesoDeUsuario,
+    datos: TDatos,
+    situacion: SituacionDeGuardado<T>,
+  ): Promise<MotivoDeRechazo | null>;
   /**
    * Si un cambio en conflicto se guarda como registro nuevo. Si no, no se guarda:
    * el cliente recibe lo que hay en el servidor y lo combina.

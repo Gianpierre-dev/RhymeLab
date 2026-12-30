@@ -1,7 +1,13 @@
-import { MODOS_DE_ENTRENAMIENTO, UNIDADES_DE_CAMBIO } from '@rhymelab/contratos';
+import {
+  CLASES_DE_ARCHIVO,
+  MODOS_DE_ENTRENAMIENTO,
+  UNIDADES_DE_CAMBIO,
+  type DatosDePista,
+} from '@rhymelab/contratos';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   doublePrecision,
   foreignKey,
@@ -17,42 +23,77 @@ import { usuario } from './autenticacion';
 import { esUnoDe, fecha, marcasDeSincronizacion } from './comun';
 import { letra } from './escritura';
 
-/* `pista` y `toma` son de la fase 9: todavía no tienen rutas. */
-
 function dueno() {
   return uuid('usuario_id')
     .notNull()
     .references(() => usuario.id, { onDelete: 'cascade' });
 }
 
-function archivoEnLaNube() {
+function rejilla() {
   return {
-    /** Clave del objeto en el almacenamiento. */
-    claveArchivo: text('clave_archivo').notNull().unique(),
+    bpm: doublePrecision('bpm').notNull(),
+    compasPulsos: integer('compas_pulsos').notNull(),
+    compasFigura: integer('compas_figura').$type<DatosDePista['compas']['figura']>().notNull(),
+    primerTiempoSegundos: doublePrecision('primer_tiempo_segundos').notNull(),
+  };
+}
+
+/**
+ * Un objeto del almacenamiento, desde que se pide subirlo hasta que se borra. Pasa por
+ * cuatro estados: reservado (`confirmado_en` nulo), confirmado sin usar (con `vence_en`),
+ * en uso por una pista o una toma (`vence_en` nulo) y por borrar (`borrar_desde`).
+ */
+export const archivo = pgTable(
+  'archivo',
+  {
+    usuarioId: dueno(),
+    id: uuid('id').notNull(),
+    /** Clave del objeto. La genera el servidor. */
+    clave: text('clave').notNull().unique(),
+    clase: text('clase', { enum: CLASES_DE_ARCHIVO }).notNull(),
+    /** Con el que se descarga, ya saneado. */
     nombre: text('nombre').notNull(),
     tipoMime: text('tipo_mime').notNull(),
     tamanoBytes: bigint('tamano_bytes', { mode: 'number' }).notNull(),
-    duracionMs: integer('duracion_ms').notNull(),
-  };
-}
+    creadoEn: fecha('creado_en').notNull(),
+    confirmadoEn: fecha('confirmado_en'),
+    /** Cuándo deja de ocupar espacio si nadie lo usa. */
+    venceEn: fecha('vence_en'),
+    /** Desde cuándo toca intentar borrar su objeto; ya no ocupa espacio. */
+    borrarDesde: fecha('borrar_desde'),
+  },
+  (t) => [
+    primaryKey({ name: 'archivo_pk', columns: [t.usuarioId, t.id] }),
+    check('archivo_clase_valida', esUnoDe(t.clase, CLASES_DE_ARCHIVO)),
+    check('archivo_tamano_valido', sql`${t.tamanoBytes} >= 0`),
+    check('archivo_reserva_vence', sql`${t.confirmadoEn} is not null or ${t.venceEn} is not null`),
+  ],
+);
+
+/** Nulo solo en los registros eliminados, que sueltan su archivo. */
+const archivoId = () => uuid('archivo_id');
 
 export const pista = pgTable(
   'pista',
   {
     usuarioId: dueno(),
     id: uuid('id').notNull(),
-    ...archivoEnLaNube(),
-    bpm: doublePrecision('bpm').notNull(),
-    compasPulsos: integer('compas_pulsos').notNull(),
-    compasFigura: integer('compas_figura').notNull(),
-    primerTiempoMs: doublePrecision('primer_tiempo_ms').notNull(),
+    archivoId: archivoId(),
+    nombre: text('nombre').notNull(),
+    duracionSegundos: doublePrecision('duracion_segundos').notNull(),
+    ...rejilla(),
     ...marcasDeSincronizacion(),
   },
   (t) => [
     primaryKey({ name: 'pista_pk', columns: [t.usuarioId, t.id] }),
+    foreignKey({
+      name: 'pista_archivo_fk',
+      columns: [t.usuarioId, t.archivoId],
+      foreignColumns: [archivo.usuarioId, archivo.id],
+    }),
+    uniqueIndex('pista_archivo_idx').on(t.usuarioId, t.archivoId),
     uniqueIndex('pista_cambio_idx').on(t.usuarioId, t.cambio),
     check('pista_bpm_valido', sql`${t.bpm} > 0`),
-    check('pista_tamano_valido', sql`${t.tamanoBytes} >= 0`),
   ],
 );
 
@@ -62,8 +103,21 @@ export const toma = pgTable(
     usuarioId: dueno(),
     id: uuid('id').notNull(),
     letraId: uuid('letra_id').notNull(),
-    pistaId: uuid('pista_id'),
-    ...archivoEnLaNube(),
+    archivoId: archivoId(),
+    duracionSegundos: doublePrecision('duracion_segundos').notNull(),
+    inicioDePista: doublePrecision('inicio_de_pista').notNull(),
+    latencia: doublePrecision('latencia').notNull(),
+    desfase: integer('desfase').notNull(),
+    grabadaEn: fecha('grabada_en').notNull(),
+    /** Pista sobre la que se grabó; nulas las dos si fue el beat sintetizado. */
+    beatNombre: text('beat_nombre'),
+    beatDuracion: doublePrecision('beat_duracion'),
+    ...rejilla(),
+    loopActivo: boolean('loop_activo').notNull(),
+    loopCompasInicial: integer('loop_compas_inicial').notNull(),
+    loopCompases: integer('loop_compases').notNull(),
+    velocidad: doublePrecision('velocidad').notNull(),
+    tono: doublePrecision('tono').notNull(),
     ...marcasDeSincronizacion(),
   },
   (t) => [
@@ -73,15 +127,16 @@ export const toma = pgTable(
       columns: [t.usuarioId, t.letraId],
       foreignColumns: [letra.usuarioId, letra.id],
     }).onDelete('cascade'),
-    // La migración limita el `set null` a `pista_id`; Drizzle no sabe expresarlo.
     foreignKey({
-      name: 'toma_pista_fk',
-      columns: [t.usuarioId, t.pistaId],
-      foreignColumns: [pista.usuarioId, pista.id],
-    }).onDelete('set null'),
+      name: 'toma_archivo_fk',
+      columns: [t.usuarioId, t.archivoId],
+      foreignColumns: [archivo.usuarioId, archivo.id],
+    }),
+    uniqueIndex('toma_archivo_idx').on(t.usuarioId, t.archivoId),
     uniqueIndex('toma_cambio_idx').on(t.usuarioId, t.cambio),
     index('toma_letra_idx').on(t.usuarioId, t.letraId),
-    check('toma_tamano_valido', sql`${t.tamanoBytes} >= 0`),
+    check('toma_bpm_valido', sql`${t.bpm} > 0`),
+    check('toma_beat_valido', sql`(${t.beatNombre} is null) = (${t.beatDuracion} is null)`),
   ],
 );
 

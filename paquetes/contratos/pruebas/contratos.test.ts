@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
   esquemaDatosDeLetra,
+  esquemaDatosDePista,
   esquemaIngreso,
   esquemaNuevoEnlace,
   esquemaRegistro,
@@ -72,6 +73,33 @@ describe('fechas que envía el cliente', () => {
     }
     for (const fecha of ['2028-02-29T00:00:00Z', '2027-12-31T23:30:00-05:00', '2027-03-01T00:30:00+05:30']) {
       expect(leer(fecha).success, fecha).toBe(true);
+    }
+  });
+});
+
+describe('datos de una pista', () => {
+  const pista = {
+    nombre: 'beat.mp3',
+    archivoId: ID,
+    duracionSegundos: 180,
+    bpm: 90,
+    compas: { pulsos: 7, figura: 8 },
+    primerTiempo: 0.31,
+  };
+
+  it('acepta las rejillas de `ritmo` y rechaza las imposibles', () => {
+    expect(v.is(esquemaDatosDePista, pista)).toBe(true);
+    for (const cambio of [
+      { bpm: 0 },
+      { bpm: 1_001 },
+      { compas: { pulsos: 0, figura: 4 } },
+      { compas: { pulsos: 4.5, figura: 4 } },
+      { compas: { pulsos: 4, figura: 3 } },
+      { primerTiempo: null },
+      { duracionSegundos: 0 },
+      { archivoId: 'x' },
+    ]) {
+      expect(v.is(esquemaDatosDePista, { ...pista, ...cambio }), JSON.stringify(cambio)).toBe(false);
     }
   });
 });

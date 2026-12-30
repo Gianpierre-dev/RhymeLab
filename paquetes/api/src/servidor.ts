@@ -1,3 +1,4 @@
+import { crearAlmacenamientoS3 } from './almacenamiento/s3';
 import { crearAplicacion } from './aplicacion';
 import { conectar } from './bd/conexion';
 import { leerConfiguracion } from './configuracion';
@@ -15,7 +16,10 @@ const { bd } = conectar({
   url: configuracion.urlBaseDeDatos,
   conexiones: configuracion.conexionesBd,
 });
-const app = crearAplicacion({ bd, reloj: () => new Date(), configuracion });
+const reloj = () => new Date();
+const almacenamiento =
+  configuracion.almacenamiento && crearAlmacenamientoS3(configuracion.almacenamiento, { reloj });
+const app = crearAplicacion({ bd, reloj, configuracion, almacenamiento });
 
 /** Bun levanta el servidor con lo que exporta el archivo de entrada. */
 export default {

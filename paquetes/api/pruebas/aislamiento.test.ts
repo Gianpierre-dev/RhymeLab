@@ -12,11 +12,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as esquema from '../src/bd/esquema';
 import {
   AJUSTE_DE_PRUEBA,
+  confirmar,
   crearEntorno,
   ID_DE_AJUSTES,
   letraDePrueba,
   libretaDePrueba,
+  pedirSubida,
+  pistaDePrueba,
   sesionDePrueba,
+  subirArchivo,
+  tomaDePrueba,
   type DatosPorRecurso,
   type Entorno,
   type UsuarioDePrueba,
@@ -30,7 +35,10 @@ afterAll(() => entorno.cerrar());
 
 interface Caso<R extends Recurso> {
   readonly recurso: R;
-  readonly preparar: (usuario: UsuarioDePrueba) => Promise<{
+  readonly preparar: (
+    usuario: UsuarioDePrueba,
+    otro: UsuarioDePrueba,
+  ) => Promise<{
     id: string;
     propios: DatosPorRecurso[R];
     ajenos: DatosPorRecurso[R];
@@ -41,7 +49,7 @@ function probarAislamiento<R extends Recurso>({ recurso, preparar }: Caso<R>) {
   it(`${recurso}: otro usuario no lee, no modifica, no borra y no adopta`, async () => {
     const ana = await entorno.registrar('Ana');
     const beto = await entorno.registrar('Beto');
-    const { id, propios, ajenos } = await preparar(ana);
+    const { id, propios, ajenos } = await preparar(ana, beto);
     await ana.enviar(recurso, { id, versionConocida: 0, datos: propios });
     const deAna = await ana.traer(recurso);
     expect(deAna.registros).toMatchObject([{ id, version: 1, datos: propios }]);
@@ -138,6 +146,55 @@ describe('un usuario no puede leer ni modificar datos de otro', () => {
         propios: { modo: 'terminaciones', texto: '-ción' },
         ajenos: { modo: 'palabras', texto: 'de Beto' },
       }),
+  });
+
+  probarAislamiento({
+    recurso: 'pistas',
+    preparar: async (ana, beto) => ({
+      id: randomUUID(),
+      propios: pistaDePrueba(await subirArchivo(entorno, ana, 'pista')),
+      ajenos: pistaDePrueba(await subirArchivo(entorno, beto, 'pista'), { nombre: 'De Beto' }),
+    }),
+  });
+
+  probarAislamiento({
+    recurso: 'tomas',
+    preparar: async (ana, beto) => {
+      const deBeto = await subirArchivo(entorno, beto, 'toma');
+      return {
+        id: randomUUID(),
+        propios: tomaDePrueba(await ana.crearLetra(), await subirArchivo(entorno, ana, 'toma')),
+        ajenos: tomaDePrueba(await beto.crearLetra(), deBeto, { desfase: 7 }),
+      };
+    },
+  });
+
+  it('archivo ajeno: no se puede confirmar, descargar ni borrar', async () => {
+    const ana = await entorno.registrar('Ana');
+    const beto = await entorno.registrar('Beto');
+    const pendiente = await pedirSubida(ana);
+    entorno.almacenamiento.poner(pendiente.url, 'audio/mpeg', 1_000);
+    const enUso = await subirArchivo(entorno, ana, 'pista');
+    const pista = randomUUID();
+    await ana.enviar('pistas', { id: pista, versionConocida: 0, datos: pistaDePrueba(enUso) });
+    const objetos = new Map(entorno.almacenamiento.objetos);
+
+    const pedir = async (id: string) => {
+      const respuestas = [
+        await confirmar(beto, id),
+        await beto.pedir(`/api/biblioteca/archivos/${id}/descarga`),
+      ];
+      expect(respuestas.map(({ status }) => status)).toEqual([404, 404]);
+      return Promise.all(respuestas.map((respuesta) => respuesta.json()));
+    };
+    const inventado = await pedir(randomUUID());
+    expect(await pedir(pendiente.archivoId)).toEqual(inventado);
+    expect(await pedir(enUso)).toEqual(inventado);
+    await beto.enviar('pistas', { id: pista, versionConocida: 1, eliminado: true });
+
+    expect(entorno.almacenamiento.objetos).toEqual(objetos);
+    expect((await ana.pedir(`/api/biblioteca/archivos/${enUso}/descarga`)).status).toBe(200);
+    expect((await confirmar(ana, pendiente.archivoId)).status).toBe(200);
   });
 
   /** Cada ruta sobre una letra: ante la de otro responde igual que ante una inventada. */

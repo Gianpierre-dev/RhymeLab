@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { letra, libreta } from '../src/bd/esquema';
+import { archivo, letra, libreta } from '../src/bd/esquema';
 import {
   crearEntorno,
   letraDePrueba,
   ORIGEN,
+  subidaDePrueba,
   type Entorno,
   type UsuarioDePrueba,
 } from './ayudas';
@@ -38,6 +39,7 @@ describe('rutas sin sesión', () => {
     const privadas = rutas().filter(({ nombre }) => ![...PUBLICAS, ...ARCHIVOS].includes(nombre));
     expect(privadas.map(({ nombre }) => nombre).sort()).toEqual([
       'DELETE /api/enlaces/:id',
+      'GET /api/biblioteca/archivos/:id/descarga',
       'GET /api/busqueda',
       'GET /api/estadisticas',
       'GET /api/letras/:id/enlaces',
@@ -47,6 +49,8 @@ describe('rutas sin sesión', () => {
       'GET /api/sesion',
       'GET /api/sincronizacion/:recurso',
       'GET /api/sincronizacion/:recurso/:id',
+      'POST /api/biblioteca/subidas',
+      'POST /api/biblioteca/subidas/:id/confirmacion',
       'POST /api/letras/:id/enlaces',
       'POST /api/letras/:id/versiones/:version/restauracion',
       'POST /api/salida',
@@ -108,6 +112,19 @@ describe('origen de las peticiones', () => {
       expect(respuesta.status).toBe(403);
       expect(await respuesta.json()).toMatchObject({ error: { codigo: 'origen_no_permitido' } });
       expect(await entorno.bd.$count(libreta)).toBe(0);
+    },
+  );
+
+  it.each(['/api/biblioteca/subidas', `/api/biblioteca/subidas/${randomUUID()}/confirmacion`])(
+    'rechaza un POST con cookie a %s desde otro origen',
+    async (ruta) => {
+      const respuesta = await ana.pedir(ruta, {
+        metodo: 'POST',
+        cuerpo: subidaDePrueba(),
+        cabeceras: { origin: 'https://malo.test' },
+      });
+      expect(respuesta.status).toBe(403);
+      expect(await entorno.bd.$count(archivo)).toBe(0);
     },
   );
 

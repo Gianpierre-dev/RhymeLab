@@ -10,7 +10,9 @@ import {
 } from '@rhymelab/contratos';
 import { Hono } from 'hono';
 import * as v from 'valibot';
+import type { Dependencias } from '../aplicacion';
 import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
+import { limpiarArchivos } from '../biblioteca/limpieza';
 import type { EntornoDeApp } from '../http/entorno';
 import { exigirIdDeRuta, leerCuerpo, limitarCuerpo, validar } from '../http/entrada';
 import { ErrorDeApi } from '../http/errores';
@@ -19,8 +21,10 @@ import type { Almacen, TablaSincronizada } from './almacen';
 import { almacenDeEstimulos } from './estimulos';
 import { almacenDeLetras } from './letras';
 import { almacenDeLibretas } from './libretas';
+import { almacenDePistas } from './pistas';
 import { almacenDeSesiones } from './sesiones';
 import { Sincronizador } from './sincronizador';
+import { almacenDeTomas } from './tomas';
 
 /**
  * Cabe un registro con todo al máximo de `LIMITES`, aun con cada carácter escapado
@@ -52,14 +56,29 @@ function crearServicio<T extends TablaSincronizada, TDatos>(
   };
 }
 
-export function crearRutasDeSincronizacion(reloj: () => Date) {
-  const { libretas, letras, ajustes, sesiones, estimulos } = ESQUEMAS_DE_RECURSO;
+const esquemaConBorrados = v.object({
+  cambios: v.pipe(
+    v.array(v.object({ eliminado: v.boolean() })),
+    v.someItem(({ eliminado }) => eliminado),
+  ),
+});
+
+/** Eliminar una letra o una libreta también elimina sus tomas. */
+function puedeSoltarArchivos(recurso: string, cuerpo: unknown): boolean {
+  if (recurso === 'pistas' || recurso === 'tomas') return true;
+  return (recurso === 'letras' || recurso === 'libretas') && v.is(esquemaConBorrados, cuerpo);
+}
+
+export function crearRutasDeSincronizacion({ reloj, almacenamiento }: Dependencias) {
+  const { libretas, letras, ajustes, sesiones, estimulos, pistas, tomas } = ESQUEMAS_DE_RECURSO;
   const servicios: Record<Recurso, Servicio> = {
     libretas: crearServicio('libretas', libretas.envio, almacenDeLibretas, reloj),
     letras: crearServicio('letras', letras.envio, almacenDeLetras, reloj),
     ajustes: crearServicio('ajustes', ajustes.envio, almacenDeAjustes, reloj),
     sesiones: crearServicio('sesiones', sesiones.envio, almacenDeSesiones, reloj),
     estimulos: crearServicio('estimulos', estimulos.envio, almacenDeEstimulos, reloj),
+    pistas: crearServicio('pistas', pistas.envio, almacenDePistas, reloj),
+    tomas: crearServicio('tomas', tomas.envio, almacenDeTomas, reloj),
   };
 
   function servicioDe(nombre: string): Servicio {
@@ -75,8 +94,15 @@ export function crearRutasDeSincronizacion(reloj: () => Date) {
       return c.json(await servicio.traer(c.var.acceso, desde, limite));
     })
     .post('/:recurso', limitarCuerpo(TAMANO_MAXIMO), async (c) => {
-      const servicio = servicioDe(c.req.param('recurso'));
-      return c.json(await servicio.enviar(c.var.acceso, await leerCuerpo(c, v.unknown())));
+      const recurso = c.req.param('recurso');
+      const servicio = servicioDe(recurso);
+      const cuerpo = await leerCuerpo(c, v.unknown());
+      const { acceso } = c.var;
+      const respuesta = await servicio.enviar(acceso, cuerpo);
+      if (almacenamiento !== undefined && puedeSoltarArchivos(recurso, cuerpo)) {
+        await limpiarArchivos({ acceso, almacenamiento, reloj });
+      }
+      return c.json(respuesta);
     })
     .get('/:recurso/:id', async (c) => {
       const servicio = servicioDe(c.req.param('recurso'));

@@ -58,6 +58,44 @@ describe('configuración', () => {
   });
 });
 
+describe('almacenamiento', () => {
+  const ALMACEN = {
+    ALMACEN_PUNTO_DE_ACCESO: 'https://s3.wasabisys.com',
+    ALMACEN_REGION: 'us-east-1',
+    ALMACEN_BUCKET: 'rhymelab-audios',
+    ALMACEN_CLAVE_DE_ACCESO: 'CLAVEDEPRUEBA',
+    ALMACEN_CLAVE_SECRETA: 'secreto-visible-en-la-prueba',
+  };
+
+  it('es opcional también en producción, y vacío equivale a no tenerlo', () => {
+    const vacias = Object.fromEntries(Object.keys(ALMACEN).map((nombre) => [nombre, '']));
+    expect(leerConfiguracion(PRODUCCION).almacenamiento).toBeUndefined();
+    expect(leerConfiguracion({ ...PRODUCCION, ...vacias }).almacenamiento).toBeUndefined();
+  });
+
+  it('lee sus cinco valores', () => {
+    expect(leerConfiguracion({ ...PRODUCCION, ...ALMACEN }).almacenamiento).toEqual({
+      puntoDeAcceso: 'https://s3.wasabisys.com',
+      region: 'us-east-1',
+      bucket: 'rhymelab-audios',
+      claveDeAcceso: 'CLAVEDEPRUEBA',
+      claveSecreta: 'secreto-visible-en-la-prueba',
+    });
+  });
+
+  it.each([
+    ['a medias', { ALMACEN_BUCKET: '', ALMACEN_REGION: undefined }, /ALMACEN_REGION: [^]*ALMACEN_BUCKET: /],
+    ['sin https', { ALMACEN_PUNTO_DE_ACCESO: 'http://s3.test' }, /ALMACEN_PUNTO_DE_ACCESO/],
+    ['con ruta', { ALMACEN_PUNTO_DE_ACCESO: 'https://s3.test/x' }, /ALMACEN_PUNTO_DE_ACCESO/],
+    ['con un bucket imposible', { ALMACEN_BUCKET: '../otro' }, /ALMACEN_BUCKET/],
+    ['con una región imposible', { ALMACEN_REGION: 'us east' }, /ALMACEN_REGION/],
+  ])('en producción rechaza uno %s, sin mostrar la clave secreta', (_nombre, cambio, mensaje) => {
+    const leer = () => leerConfiguracion({ ...PRODUCCION, ...ALMACEN, ...cambio });
+    expect(leer).toThrow(mensaje);
+    expect(leer).not.toThrow(/secreto-visible/);
+  });
+});
+
 describe('clave de IP', () => {
   it.each([
     ['10.0.0.1', '10.0.0.1'],

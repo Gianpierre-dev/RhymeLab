@@ -238,7 +238,8 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     datos: TDatos,
     previa: Fila<T> | undefined,
   ): Promise<MotivoDeRechazo | null> {
-    const motivo = (await this.almacen.revisar?.(tx, datos)) ?? null;
+    const situacion = { previa, ahora: this.reloj() };
+    const motivo = (await this.almacen.revisar?.(tx, datos, situacion)) ?? null;
     if (motivo !== null) return motivo;
 
     const { cuota, tabla } = this.almacen;

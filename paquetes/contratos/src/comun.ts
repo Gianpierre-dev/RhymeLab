@@ -37,6 +37,9 @@ export const LIMITES = {
   resultadosPorPagina: 30,
   /** Hasta dónde se puede avanzar en los resultados de una búsqueda. */
   resultadosSalteados: 1_000,
+  nombreDeArchivo: 255,
+  /** 50 MB. */
+  bytesPorArchivo: 50 * 1024 * 1024,
 } as const;
 
 /** Lo que puede guardar un usuario; superarlo rechaza el cambio con `cuota_excedida`. */
@@ -57,6 +60,14 @@ export const CUOTAS = {
   enlaces: 100,
   /** No rechaza nada: al crear un enlace se descartan los revocados o vencidos más antiguos. */
   enlacesInactivos: 500,
+  pistas: 500,
+  pistasConEliminadas: 5_000,
+  tomas: 2_000,
+  tomasConEliminadas: 20_000,
+  /** 2 GB entre todos sus archivos y las subidas en curso; superarlo es un error 409. */
+  bytesPorUsuario: 2 * 1024 * 1024 * 1024,
+  /** Subidas pedidas y sin confirmar a la vez; superarlo es un error 409. */
+  subidasEnCurso: 10,
 } as const;
 
 export function textoGuardable(maximo: number) {
@@ -79,6 +90,14 @@ export const esquemaEntero = v.pipe(
   v.safeInteger('Debe ser un número entero.'),
   v.minValue(0, 'No puede ser negativo.'),
 );
+
+export function numeroEntre(minimo: number, maximo: number) {
+  return v.pipe(
+    v.number('Debe ser un número.'),
+    v.minValue(minimo, `No puede ser menor que ${minimo}.`),
+    v.maxValue(maximo, `No puede ser mayor que ${maximo}.`),
+  );
+}
 
 /** Un entero que llega como parámetro de la URL. */
 export const enteroDeConsulta = v.pipe(

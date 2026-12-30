@@ -4,7 +4,9 @@ import { secureHeaders } from 'hono/secure-headers';
 import { crearAutenticacion } from './autenticacion/better-auth';
 import { crearRutasDeAcceso } from './autenticacion/rutas';
 import { exigirSesion } from './autenticacion/sesion';
+import type { Almacenamiento } from './almacenamiento/almacenamiento';
 import type { BaseDeDatos } from './bd/conexion';
+import { crearRutasDeBiblioteca } from './biblioteca/rutas';
 import { crearRutasDeBusqueda } from './busqueda/rutas';
 import { crearRutaPublica, crearRutasDeEnlaces } from './compartir/rutas';
 import type { ConfiguracionDeApp } from './configuracion';
@@ -22,6 +24,8 @@ export interface Dependencias {
   readonly bd: BaseDeDatos;
   readonly reloj: () => Date;
   readonly configuracion: ConfiguracionDeApp;
+  /** Sin él, las rutas de la biblioteca responden 503 y el resto funciona igual. */
+  readonly almacenamiento?: Almacenamiento | undefined;
 }
 
 function crearApi(dependencias: Dependencias) {
@@ -38,7 +42,8 @@ function crearApi(dependencias: Dependencias) {
   api.use(exigirOrigen(origenApp));
   api.use(exigirSesion(bd, autenticacion));
   api.route('/', crearRutasDeAcceso(dependencias, autenticacion));
-  api.route('/sincronizacion', crearRutasDeSincronizacion(dependencias.reloj));
+  api.route('/sincronizacion', crearRutasDeSincronizacion(dependencias));
+  api.route('/biblioteca', crearRutasDeBiblioteca(dependencias));
   api.route('/rimas', crearRutasDeRimas(dependencias));
   api.route('/letras', crearRutasDeHistorial(dependencias.reloj));
   api.route('/', crearRutasDeEnlaces(dependencias.reloj));

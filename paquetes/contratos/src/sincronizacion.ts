@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { esquemaDatosDeAjuste, ID_DE_AJUSTES } from './ajuste';
+import { esquemaDatosDePista, esquemaDatosDeToma } from './biblioteca';
 import {
   enteroDeConsulta,
   esquemaEntero,
@@ -13,9 +14,18 @@ import { esquemaDatosDeLibreta } from './libreta';
 
 /**
  * Recursos sincronizables. Una letra apunta a su libreta, así que un cliente
- * envía primero `libretas` y después `letras`.
+ * envía primero `libretas` y después `letras`. Una toma apunta a su letra y va
+ * después; de una pista y de una toma se confirma antes su archivo.
  */
-export const RECURSOS = ['libretas', 'letras', 'ajustes', 'sesiones', 'estimulos'] as const;
+export const RECURSOS = [
+  'libretas',
+  'letras',
+  'ajustes',
+  'sesiones',
+  'estimulos',
+  'pistas',
+  'tomas',
+] as const;
 export type Recurso = (typeof RECURSOS)[number];
 
 export const MOTIVOS_DE_RECHAZO = [
@@ -25,6 +35,10 @@ export const MOTIVOS_DE_RECHAZO = [
   'cambio_reutilizado',
   /** El usuario llegó a uno de los máximos de `CUOTAS`. */
   'cuota_excedida',
+  /** La letra de la toma no existe o está eliminada. */
+  'letra_inexistente',
+  /** El archivo no se confirmó, venció, es de otra clase o ya lo usa otro registro. */
+  'archivo_inexistente',
 ] as const;
 export type MotivoDeRechazo = (typeof MOTIVOS_DE_RECHAZO)[number];
 
@@ -117,6 +131,8 @@ export const ESQUEMAS_DE_RECURSO = {
   ),
   sesiones: crearEsquemas(esquemaDatosDeSesion, esquemaIdentificador),
   estimulos: crearEsquemas(esquemaDatosDeEstimulo, esquemaIdentificador),
+  pistas: crearEsquemas(esquemaDatosDePista, esquemaIdentificador),
+  tomas: crearEsquemas(esquemaDatosDeToma, esquemaIdentificador),
 };
 
 /** Parámetros de `GET /api/sincronizacion/:recurso`. */

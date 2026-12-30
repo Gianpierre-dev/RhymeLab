@@ -3,13 +3,17 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import {
   ID_DE_AJUSTES,
+  type ClaseDeArchivo,
   type DatosDeAjuste,
   type DatosDeEstimulo,
   type DatosDeLetra,
   type DatosDeLibreta,
+  type DatosDePista,
   type DatosDeSesionDeEntrenamiento,
+  type DatosDeToma,
   type Recurso,
   type RespuestaDeEnvio,
+  type RespuestaDeSubida,
   type RespuestaDeTraida,
   type ResultadoDeCambio,
 } from '@rhymelab/contratos';
@@ -18,6 +22,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { crearAplicacion } from '../src/aplicacion';
 import * as esquema from '../src/bd/esquema';
 import type { ConfiguracionDeApp } from '../src/configuracion';
+import { AlmacenamientoFalso } from './almacenamiento-falso';
 
 export const ORIGEN = 'http://localhost:5173';
 export const CONTRASENA = 'una-clave-larga-1';
@@ -56,15 +61,25 @@ export function ipNueva(): string {
   return `10.0.${Math.floor(contadorDeIp / 250)}.${(contadorDeIp % 250) + 1}`;
 }
 
-export async function crearEntorno(cambios: Partial<ConfiguracionDeApp> = {}) {
+interface OpcionesDeEntorno {
+  /** Por defecto hay un almacenamiento en memoria. */
+  readonly conAlmacenamiento?: boolean;
+}
+
+export async function crearEntorno(
+  cambios: Partial<ConfiguracionDeApp> = {},
+  { conAlmacenamiento = true }: OpcionesDeEntorno = {},
+) {
   const cliente = await PGlite.create();
   const bd = drizzle({ client: cliente, schema: esquema });
   await migrate(bd, { migrationsFolder: MIGRACIONES });
   const reloj = new RelojDePrueba();
+  const almacenamiento = new AlmacenamientoFalso(reloj.leer);
   const app = crearAplicacion({
     bd,
     reloj: reloj.leer,
     configuracion: { ...CONFIGURACION, ...cambios },
+    almacenamiento: conAlmacenamiento ? almacenamiento : undefined,
   });
 
   async function pedir(ruta: string, peticion: Peticion = {}): Promise<Response> {
@@ -94,10 +109,51 @@ export async function crearEntorno(cambios: Partial<ConfiguracionDeApp> = {}) {
     return new UsuarioDePrueba(usuario.id, email, cookieDe(respuesta), pedir);
   }
 
-  return { app, bd, reloj, pedir, registrar, cerrar: () => cliente.close() };
+  return { app, bd, reloj, almacenamiento, pedir, registrar, cerrar: () => cliente.close() };
 }
 
 export type Entorno = Awaited<ReturnType<typeof crearEntorno>>;
+
+/** Lo que se declara al pedir una subida. */
+export function subidaDePrueba(cambios: Record<string, unknown> = {}) {
+  return { clase: 'pista', nombre: 'beat.mp3', tipo: 'audio/mpeg', bytes: 1_000, ...cambios };
+}
+
+/** Pide una subida, sin subir nada todavía. */
+export async function pedirSubida(
+  usuario: UsuarioDePrueba,
+  cambios: Record<string, unknown> = {},
+): Promise<RespuestaDeSubida> {
+  const cuerpo = subidaDePrueba(cambios);
+  const respuesta = await usuario.pedir('/api/biblioteca/subidas', { metodo: 'POST', cuerpo });
+  if (respuesta.status !== 201) {
+    throw new Error(`La subida respondió ${respuesta.status}: ${await respuesta.text()}`);
+  }
+  return (await respuesta.json()) as RespuestaDeSubida;
+}
+
+export function confirmar(usuario: UsuarioDePrueba, id: string): Promise<Response> {
+  return usuario.pedir(`/api/biblioteca/subidas/${id}/confirmacion`, { metodo: 'POST' });
+}
+
+/** Los tres pasos de una subida. Devuelve el identificador del archivo confirmado. */
+export async function subirArchivo(
+  { almacenamiento }: Pick<Entorno, 'almacenamiento'>,
+  usuario: UsuarioDePrueba,
+  clase: ClaseDeArchivo,
+  bytes = 1_000,
+): Promise<string> {
+  const { archivoId, url } = await pedirSubida(usuario, {
+    clase,
+    bytes,
+    nombre: `${clase}.wav`,
+    tipo: 'audio/wav',
+  });
+  if (!almacenamiento.poner(url, 'audio/wav', bytes)) throw new Error('El PUT no se aceptó');
+  const { status } = await confirmar(usuario, archivoId);
+  if (status !== 200) throw new Error(`La confirmación respondió ${status}`);
+  return archivoId;
+}
 
 function buscarCookie(respuesta: Response, nombre: RegExp): string {
   const cookies = respuesta.headers.getSetCookie().map((cookie) => cookie.split(';')[0] ?? '');
@@ -120,6 +176,8 @@ export interface DatosPorRecurso {
   ajustes: DatosDeAjuste;
   sesiones: DatosDeSesionDeEntrenamiento;
   estimulos: DatosDeEstimulo;
+  pistas: DatosDePista;
+  tomas: DatosDeToma;
 }
 
 type CambioDePrueba<D> = {
@@ -221,6 +279,50 @@ export function sesionDePrueba(
     finalizadaEn: new Date(fin).toISOString(),
     duracionSegundos,
     estimulos: ['la calle', 'el tiempo', 'la calle'],
+    ...cambios,
+  };
+}
+
+export function pistaDePrueba(
+  archivoId: string,
+  cambios: Partial<DatosDePista> = {},
+): DatosDePista {
+  return {
+    nombre: 'beat.mp3',
+    archivoId,
+    duracionSegundos: 183.4567,
+    bpm: 101.5,
+    compas: { pulsos: 3, figura: 4 },
+    primerTiempo: 0.31,
+    ...cambios,
+  };
+}
+
+export function tomaDePrueba(
+  letraId: string,
+  archivoId: string,
+  cambios: Partial<DatosDeToma> = {},
+): DatosDeToma {
+  return {
+    letraId,
+    archivoId,
+    duracionSegundos: 12.345,
+    inicioDePista: -1.5,
+    latencia: 0.0971,
+    desfase: -2,
+    beat: {
+      pista: { nombre: 'beat.mp3', duracion: 183.4567 },
+      ajustes: {
+        bpm: 93.7,
+        compas: { pulsos: 6, figura: 8 },
+        primerTiempo: 0.29,
+        loopActivo: true,
+        loop: { compasInicial: 8, compases: 4 },
+        velocidad: 1.25,
+        tono: -2,
+      },
+    },
+    grabadaEn: '2026-12-20T10:00:00.123Z',
     ...cambios,
   };
 }
