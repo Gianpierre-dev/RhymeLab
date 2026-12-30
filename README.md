@@ -68,7 +68,7 @@ pnpm --filter @rhymelab/api dev:cargar-rimas
 
 ## Variables de entorno de la API
 
-En desarrollo se leen de `paquetes/api/.env`. En producción se definen en el servicio; los comandos `iniciar`, `migrar` y `cargar:rimas` no leen ese archivo.
+En desarrollo se leen de `paquetes/api/.env`. Las credenciales reales van en `paquetes/api/.env.local`, que tiene prioridad y no se versiona porque el repositorio es público. En producción se definen en el servicio; los comandos `iniciar`, `migrar` y `cargar:rimas` no leen ese archivo.
 
 | Variable | Uso |
 |---|---|

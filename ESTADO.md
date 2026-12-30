@@ -59,7 +59,7 @@ Nada. El código de las 12 fases está escrito y verificado con tests; falta pro
 
 - Bun es una dependencia de desarrollo del workspace; no hace falta instalarlo en la máquina.
 - Falta una base PostgreSQL real (Railway) para probar la concurrencia entre conexiones: los tests corren contra PGlite, que usa una sola conexión.
-- Faltan el bucket y las credenciales de Wasabi (variables `ALMACEN_*`). El bucket necesita CORS con el origen de la aplicación, los métodos `PUT` y `GET` y la cabecera `content-type`; la clave necesita `s3:ListBucket`; sin versionado.
+- Wasabi: bucket `rhymelab-biblioteca` (us-east-1) creado el 30/12/2026, sin versionado, con CORS para `http://localhost:5173` (`PUT`, `GET`, `content-type`). Subir, consultar, descargar y borrar con URL prefirmadas funcionan contra el bucket real. Las credenciales están en `paquetes/api/.env.local`, sin versionar. Falta agregar a CORS el origen de producción y probar el flujo desde el navegador con la API y una base real.
 - En Railway hay que definir `ANFITRION` y `CABECERA_IP`.
 - La tabla del sugeridor se carga con `pnpm generar:rimas` y `pnpm --filter @rhymelab/api cargar:rimas`; falta probar la carga contra PostgreSQL real.
 - Falta elegir la licencia bajo la que se usa la lista de palabras del español (RLA-ES: GPL 3, LGPL 3 o MPL 1.1).

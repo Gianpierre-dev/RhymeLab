@@ -4,5 +4,6 @@ coverage/
 *.tsbuildinfo
 .atl/
 paquetes/datos/.cache/
+.env.local
 .vitest/
 .playwright-mcp/
