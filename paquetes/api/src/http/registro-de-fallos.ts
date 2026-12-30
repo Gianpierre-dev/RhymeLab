@@ -13,7 +13,7 @@ const EMAIL = /[^\s"'<>=(]{1,254}(?:@|%40)[^\s"'<>)]+/gi;
  * dígitos, o mayúsculas y minúsculas. Una ruta o una frase en minúsculas se conserva.
  */
 const VALOR_OPACO = /[\w+/=%-]{20,}/g;
-const MEZCLA = /[a-z][^]*\d|\d[^]*[a-z]|[a-z][^]*[A-Z]|[A-Z][^]*[a-z]/;
+const MEZCLA = /[a-zA-Z][^]*\d|\d[^]*[a-zA-Z]|[a-z][^]*[A-Z]|[A-Z][^]*[a-z]/;
 /** Comienzo legible de una ruta, como `/api/sincronizacion/letras/`. */
 const INICIO_DE_RUTA = /^(?:\/[a-z-]+)+\//;
 const CONTROL = /\p{Cc}+/gu;

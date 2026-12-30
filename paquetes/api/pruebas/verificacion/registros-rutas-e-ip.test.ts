@@ -168,4 +168,9 @@ describe('observaciones sobre el saneado', () => {
     const soloLetras = 'ZkavQbxLrcTbWmdNpYseHcJdfFgAeUig';
     expect(registrar(new Error(`sesión ${soloLetras}`)).escrito).not.toContain(soloLetras);
   });
+
+  it('un resumen en mayúsculas con dígitos no se escribe', () => {
+    const resumen = 'A3F09C1D77E2B4A6C8D0E1F2A3B4C5D6';
+    expect(registrar(new Error(`firma ${resumen}`)).escrito).not.toContain(resumen);
+  });
 });
