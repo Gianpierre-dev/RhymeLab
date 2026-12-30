@@ -15,7 +15,12 @@ export function limitesDeRegistro(ip: string): Limite[] {
   return [{ clave: `registro:ip:${ip}`, maximo: 10, ventana: 60 * MINUTO }];
 }
 
-/** Quién intenta ingresar. El email llega normalizado por su esquema. */
+/** Alcanza para escribir con el panel abierto, y no para copiar la tabla en poco tiempo. */
+export function limitesDeRimas(usuarioId: string): Limite[] {
+  return [{ clave: `rimas:usuario:${usuarioId}`, maximo: 200, ventana: 5 * MINUTO }];
+}
+
+/** Quién intenta ingresar.El email llega normalizado por su esquema. */
 export interface OrigenDeIngreso {
   readonly email: string;
   readonly ip: string;

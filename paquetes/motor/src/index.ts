@@ -1,3 +1,5 @@
+export { calcularClavesDeRima } from './claves-de-rima';
+export type { ClavesDeRima, OpcionesDeClaves } from './claves-de-rima';
 export { crearDiccionarioCompacto, FORMATO_COMPACTO } from './diccionario-compacto';
 export type { DatosDiccionarioCompacto } from './diccionario-compacto';
 export { crearDiccionarioEnMemoria, normalizarPalabra, nucleoDeFonemas } from './diccionarios';

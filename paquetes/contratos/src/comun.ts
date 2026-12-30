@@ -19,6 +19,10 @@ export const LIMITES = {
   silabaTonica: 30,
   palabrasPorLibreta: 500,
   silabasPorPalabra: 12,
+  /** Caben 12 sílabas con todos sus sonidos al máximo, más sus vocales. */
+  claveDeRima: 300,
+  silabasSugeridas: 20,
+  sugerenciasPorConsulta: 100,
 } as const;
 
 /** Lo que puede guardar un usuario; superarlo rechaza el cambio con `cuota_excedida`. */
@@ -52,6 +56,13 @@ export const esquemaEntero = v.pipe(
   v.number('Debe ser un número.'),
   v.safeInteger('Debe ser un número entero.'),
   v.minValue(0, 'No puede ser negativo.'),
+);
+
+/** Un entero que llega como parámetro de la URL. */
+export const enteroDeConsulta = v.pipe(
+  v.string(),
+  v.regex(/^\d{1,15}$/, 'Debe ser un número entero.'),
+  v.transform(Number),
 );
 
 export const esquemaFecha = v.pipe(v.string(), v.isoTimestamp('La fecha no es válida.'));

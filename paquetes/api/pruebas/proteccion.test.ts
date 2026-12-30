@@ -37,6 +37,7 @@ describe('rutas sin sesión', () => {
   it('todas responden 401, salvo las públicas', async () => {
     const privadas = rutas().filter(({ nombre }) => ![...PUBLICAS, ...ARCHIVOS].includes(nombre));
     expect(privadas.map(({ nombre }) => nombre).sort()).toEqual([
+      'GET /api/rimas',
       'GET /api/sesion',
       'GET /api/sincronizacion/:recurso',
       'GET /api/sincronizacion/:recurso/:id',

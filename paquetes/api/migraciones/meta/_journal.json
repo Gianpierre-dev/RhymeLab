@@ -15,6 +15,13 @@
       "when": 1798590371691,
       "tag": "0001_huella_del_cambio",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798592410351,
+      "tag": "0002_palabra_rima",
+      "breakpoints": true
     }
   ]
 }

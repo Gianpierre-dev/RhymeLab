@@ -9,8 +9,11 @@
     "dev:migrar": "bun src/migrar.ts",
     "iniciar": "bun --no-env-file src/servidor.ts",
     "migrar": "bun --no-env-file src/migrar.ts",
+    "dev:cargar-rimas": "bun src/cargar-rimas.ts",
+    "cargar:rimas": "bun --no-env-file src/cargar-rimas.ts",
     "generar:migraciones": "drizzle-kit generate",
-    "medir:memoria": "bun herramientas/medir-memoria.ts"
+    "medir:memoria": "bun herramientas/medir-memoria.ts",
+    "medir:rimas": "bun herramientas/medir-rimas.ts"
   },
   "dependencies": {
     "@rhymelab/contratos": "workspace:*",

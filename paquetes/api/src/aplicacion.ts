@@ -11,6 +11,7 @@ import type { EntornoDeApp } from './http/entorno';
 import { ErrorDeApi } from './http/errores';
 import { exigirOrigen } from './http/origen';
 import { registrarFallo } from './http/registro-de-fallos';
+import { crearRutasDeRimas } from './rimas/rutas';
 import { crearRutasDeSincronizacion } from './sincronizacion/rutas';
 
 export interface Dependencias {
@@ -34,6 +35,7 @@ function crearApi(dependencias: Dependencias) {
   api.use(exigirSesion(bd, autenticacion));
   api.route('/', crearRutasDeAcceso(dependencias, autenticacion));
   api.route('/sincronizacion', crearRutasDeSincronizacion(dependencias.reloj));
+  api.route('/rimas', crearRutasDeRimas(dependencias));
   // Cierra el prefijo: una ruta que no existe no debe acabar en los archivos de la app.
   api.all('/*', (c) => c.notFound());
   return api;

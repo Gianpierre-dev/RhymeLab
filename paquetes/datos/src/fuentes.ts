@@ -31,7 +31,8 @@ export const LICENCIA_CMUDICT: Fuente = {
 
 /**
  * Diccionario ortográfico RLA-ES (Perú), con licencia GPL 3, LGPL 3 o MPL 1.1 a
- * elección. Solo se usa para clasificar; ninguna de sus palabras se distribuye.
+ * elección. Clasifica las palabras inglesas y da las formas del español de la tabla
+ * `palabra_rima`. Ese archivo de carga no se versiona ni se distribuye.
  */
 export const PALABRAS_DEL_ESPANOL: Fuente = {
   archivo: 'es_PE.dic',

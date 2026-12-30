@@ -16,8 +16,17 @@ export interface LineaConSilabas {
   readonly origenes: readonly OrigenDeSilaba[];
 }
 
+export function crearVersoDeRima(
+  orden: number,
+  silabas: readonly Silaba[],
+  origenes: readonly OrigenDeSilaba[],
+): VersoDeRima {
+  const ultimaTonica = silabas.findLastIndex(({ tonica }) => tonica);
+  return { orden, silabas, origenes, ultimaTonica };
+}
+
 /** Sílabas del verso que toca un rango del texto, o `null` si no toca ninguna. */
-function silabasEnRango(verso: VersoDeRima, { inicio, fin }: Rango): RangoDeSilabas | null {
+export function silabasEnRango(verso: VersoDeRima, { inicio, fin }: Rango): RangoDeSilabas | null {
   const toca = (silaba: Silaba) => silaba.inicio < fin && silaba.fin > inicio;
   const primera = verso.silabas.findIndex(toca);
   if (primera < 0) return null;
@@ -57,8 +66,7 @@ export function detectarTramos(
   const conSilabas = lineas.flatMap(({ silabas }, linea) => (silabas.length > 0 ? [linea] : []));
   const versos = conSilabas.map((linea, orden): VersoDeRima => {
     const { silabas = [], origenes = [] } = lineas[linea] ?? {};
-    const ultimaTonica = silabas.findLastIndex(({ tonica }) => tonica);
-    return { orden, silabas, origenes, ultimaTonica };
+    return crearVersoDeRima(orden, silabas, origenes);
   });
 
   const asignador = new AsignadorDeTramos(versos, tolerancia);

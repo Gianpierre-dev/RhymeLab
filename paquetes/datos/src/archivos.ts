@@ -7,6 +7,8 @@ export const ARCHIVO_TEXTO = new URL('ingles.txt', CARPETA_GENERADO);
 /** Enteros sin signo de 32 bits, en orden little-endian. */
 export const ARCHIVO_INDICE = new URL('ingles.idx', CARPETA_GENERADO);
 export const ARCHIVO_LICENCIA = new URL('LICENCIA-CMUDICT.txt', CARPETA_GENERADO);
+/** Filas de la tabla `palabra_rima`. No se versiona: se genera cuando hace falta. */
+export const ARCHIVO_RIMAS = new URL('../.cache/palabra-rima.csv', import.meta.url);
 
 export function guardarDatosIngles(datos: DatosDiccionarioCompacto): void {
   const { buffer, byteOffset, byteLength } = datos.indice;

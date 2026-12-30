@@ -153,7 +153,8 @@ describe('un usuario no puede leer ni modificar datos de otro', () => {
 });
 
 describe('modelo', () => {
-  const SIN_DUENO = ['usuario', 'verificacion', 'limite_intentos'];
+  /** `palabra_rima` es un diccionario común a todos: no guarda datos de nadie. */
+  const SIN_DUENO = ['usuario', 'verificacion', 'limite_intentos', 'palabra_rima'];
   const tablas = Object.values(esquema).flatMap((valor: unknown) =>
     is(valor, PgTable) ? [getTableConfig(valor)] : [],
   );

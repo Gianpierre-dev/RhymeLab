@@ -1,6 +1,12 @@
 import * as v from 'valibot';
 import { esquemaDatosDeAjuste, ID_DE_AJUSTES } from './ajuste';
-import { esquemaEntero, esquemaFecha, esquemaIdentificador, LIMITES } from './comun';
+import {
+  enteroDeConsulta,
+  esquemaEntero,
+  esquemaFecha,
+  esquemaIdentificador,
+  LIMITES,
+} from './comun';
 import { esquemaDatosDeLetra } from './letra';
 import { esquemaDatosDeLibreta } from './libreta';
 
@@ -109,12 +115,6 @@ export const ESQUEMAS_DE_RECURSO = {
     v.literal(ID_DE_AJUSTES, 'Los ajustes usan un identificador fijo.'),
   ),
 };
-
-const enteroDeConsulta = v.pipe(
-  v.string(),
-  v.regex(/^\d{1,15}$/, 'Debe ser un número entero.'),
-  v.transform(Number),
-);
 
 /** Parámetros de `GET /api/sincronizacion/:recurso`. */
 export const esquemaConsultaDeTraida = v.object({

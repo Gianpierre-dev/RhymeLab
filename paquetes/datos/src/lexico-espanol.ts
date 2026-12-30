@@ -67,34 +67,53 @@ export function leerAfijos(contenido: string): ReglasDeAfijos {
   return { prefijos, sufijos };
 }
 
+/** Una forma y las banderas de los afijos que la produjeron, en orden. */
+export interface FormaExpandida {
+  readonly forma: string;
+  readonly banderas: readonly string[];
+}
+
 function* conSufijos(
-  raiz: string,
-  banderas: readonly string[],
+  { forma: raiz, banderas: aplicadas }: FormaExpandida,
+  disponibles: readonly string[],
   reglas: ReglasDeAfijos,
-): Generator<string> {
-  yield raiz;
-  for (const bandera of banderas) {
+): Generator<FormaExpandida> {
+  yield { forma: raiz, banderas: aplicadas };
+  for (const bandera of disponibles) {
     for (const regla of reglas.sufijos.get(bandera) ?? []) {
       if (!raiz.endsWith(regla.quitar) || !regla.condicion.test(raiz)) continue;
-      const derivada = raiz.slice(0, raiz.length - regla.quitar.length) + regla.agregar;
-      yield* conSufijos(derivada, regla.continuacion, reglas);
+      const forma = raiz.slice(0, raiz.length - regla.quitar.length) + regla.agregar;
+      yield* conSufijos({ forma, banderas: [...aplicadas, bandera] }, regla.continuacion, reglas);
+    }
+  }
+}
+
+/** Como `expandirEntrada`, con los afijos que produjeron cada forma. */
+export function* expandirConAfijos(
+  entrada: string,
+  reglas: ReglasDeAfijos,
+): Generator<FormaExpandida> {
+  const [raiz = '', textoBanderas = ''] = entrada.split('/');
+  const banderas = leerBanderas(textoBanderas);
+
+  for (const conSufijo of conSufijos({ forma: raiz, banderas: [] }, banderas, reglas)) {
+    yield conSufijo;
+    const { forma, banderas: aplicadas } = conSufijo;
+    for (const bandera of banderas) {
+      for (const regla of reglas.prefijos.get(bandera) ?? []) {
+        if (!forma.startsWith(regla.quitar) || !regla.condicion.test(forma)) continue;
+        yield {
+          forma: regla.agregar + forma.slice(regla.quitar.length),
+          banderas: [...aplicadas, bandera],
+        };
+      }
     }
   }
 }
 
 /** Todas las formas de una entrada: conjugaciones, plurales, femeninos y derivados. */
 export function* expandirEntrada(entrada: string, reglas: ReglasDeAfijos): Generator<string> {
-  const [raiz = '', textoBanderas = ''] = entrada.split('/');
-  const banderas = leerBanderas(textoBanderas);
-  const reglasDePrefijo = banderas.flatMap((bandera) => reglas.prefijos.get(bandera) ?? []);
-
-  for (const forma of conSufijos(raiz, banderas, reglas)) {
-    yield forma;
-    for (const regla of reglasDePrefijo) {
-      if (!forma.startsWith(regla.quitar) || !regla.condicion.test(forma)) continue;
-      yield regla.agregar + forma.slice(regla.quitar.length);
-    }
-  }
+  for (const { forma } of expandirConAfijos(entrada, reglas)) yield forma;
 }
 
 export function tieneGrafiaExtranjera(forma: string): boolean {
