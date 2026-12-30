@@ -12,7 +12,10 @@ export interface Fila {
   readonly eliminado: boolean;
   readonly actualizadoEn: string;
   readonly datos?: unknown;
-  /** Lo último que tuvo el servidor, para saber qué cambió cada lado al fusionar. */
+  /**
+   * Lo último que tuvo el servidor, para saber qué cambió cada lado al fusionar. Tiene la forma
+   * de la nube.
+   */
   readonly conocido?: unknown;
 }
 
@@ -35,6 +38,8 @@ const RECURSOS_QUE_SE_FUSIONAN: ReadonlySet<RecursoLocal> = new Set([
   'libretas',
   'ajustes',
   'estimulos',
+  'pistas',
+  'tomas',
 ]);
 
 export const loConocido = (recurso: RecursoLocal, datos: unknown): Pick<Fila, 'conocido'> =>
@@ -42,6 +47,9 @@ export const loConocido = (recurso: RecursoLocal, datos: unknown): Pick<Fila, 'c
 
 export const leerFila = (transaccion: IDBTransaction, recurso: RecursoLocal, id: string) =>
   esperar(transaccion.objectStore(recurso).get(id) as IDBRequest<Fila | undefined>);
+
+export const leerTodas = (transaccion: IDBTransaction, recurso: RecursoLocal) =>
+  esperar(transaccion.objectStore(recurso).getAll() as IDBRequest<Fila[]>);
 
 export async function ponerFila(
   transaccion: IDBTransaction,

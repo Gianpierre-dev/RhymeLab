@@ -16,7 +16,7 @@ import {
   depositoDelNavegador,
   rescatarEscrituras,
 } from './almacen/rescate';
-import type { Almacen, Novedad } from './almacen/tipos';
+import type { Almacen, DatosDePista, Novedad } from './almacen/tipos';
 import { letraDeEstreno, LIBRETA_DE_ESTRENO } from './cuenta/estreno';
 import { campoCorrecciones } from './editor/estado';
 import type { Estudio, OyenteDeEstudio } from './estudio.svelte';
@@ -53,6 +53,13 @@ export interface AvisoDeNovedad {
   readonly verLetra?: { readonly id: string; readonly etiqueta: string };
 }
 
+/** Se entera de lo que otro dispositivo hizo con las pistas. `null`: la eliminó. */
+export interface OyenteDePistaRemota {
+  recibir(id: string, datos: DatosDePista | null): void;
+  /** Otra pestaña escribió: puede haber cambiado cualquiera. */
+  releer(): Promise<void>;
+}
+
 const ESPERA = 600;
 const ESPERA_MAXIMA = 4_000;
 
@@ -73,6 +80,10 @@ export class CopiaLocal implements OyenteDeEstudio {
   novedad = $state.raw<AvisoDeNovedad | null>(null);
   /** Sube cada vez que llegan sesiones o estímulos: quien los muestra debe volver a leerlos. */
   novedadesDeEntrenamiento = $state(0);
+  /** Lo mismo para las pistas y las tomas, también si cambian aquí. */
+  novedadesDeArchivos = $state(0);
+  /** La que está en el reproductor. */
+  idDePistaAbierta = $state.raw<string | null>(null);
 
   readonly letraAbierta = $derived(this.letras.find(({ id }) => id === this.idAbierta));
   readonly libretaAbierta = $derived(
@@ -84,6 +95,7 @@ export class CopiaLocal implements OyenteDeEstudio {
   almacen: Almacen | null = null;
   /** Se guardó algo que escribió el usuario. */
   alGuardar: () => void = () => {};
+  oyenteDePista: OyenteDePistaRemota | null = null;
 
   readonly #estudio: Estudio;
   readonly #cuentaId: string | null;
@@ -93,7 +105,9 @@ export class CopiaLocal implements OyenteDeEstudio {
     espera: ESPERA,
     esperaMaxima: ESPERA_MAXIMA,
     escribir: async (escritura) => {
-      if (this.almacen !== null) await aplicarEscritura(this.almacen, escritura);
+      if (this.almacen === null) return;
+      await aplicarEscritura(this.almacen, escritura);
+      if (escritura.recurso === 'pistas') this.novedadesDeArchivos += 1;
     },
     alCambiar: (estado) => {
       this.guardado = estado;
@@ -112,6 +126,16 @@ export class CopiaLocal implements OyenteDeEstudio {
     this.#ajustesGuardados = estudio.ajustes;
     this.#vistaGuardada = estudio.vista;
     this.iniciada = this.#iniciar();
+  }
+
+  get conCuenta(): boolean {
+    return this.#cuentaId !== null;
+  }
+
+  /** El usuario agregó, cambió o quitó una pista o una toma, ya guardada. */
+  alCambiarArchivos(): void {
+    this.novedadesDeArchivos += 1;
+    this.alGuardar();
   }
 
   async #iniciar(): Promise<void> {
@@ -362,6 +386,13 @@ export class CopiaLocal implements OyenteDeEstudio {
     );
   }
 
+  borrarPista(id: string): Promise<boolean> {
+    return this.#intentar('No se pudo eliminar la pista.', async () => {
+      await this.conTodoGuardado((almacen) => almacen.pistas.borrar(id));
+      this.alCambiarArchivos();
+    });
+  }
+
   #cambiarEstimulos(
     fallo: string,
     cambiar: (almacen: Almacen) => Promise<void>,
@@ -424,6 +455,10 @@ export class CopiaLocal implements OyenteDeEstudio {
       const { almacen, libretaAbierta, idAbierta } = this;
       if (almacen === null) return;
       this.novedadesDeEntrenamiento += 1;
+      this.novedadesDeArchivos += 1;
+      if (!this.#escrituras.tienePendiente(`pista ${this.idDePistaAbierta}`)) {
+        await this.oyenteDePista?.releer();
+      }
       await this.#ponerListasAlDia(almacen, libretaAbierta?.id);
       if (idAbierta === null || idAbierta !== this.idAbierta) return;
       const letra = await almacen.letras.leer(idAbierta);
@@ -461,7 +496,23 @@ export class CopiaLocal implements OyenteDeEstudio {
       case 'estimulos':
       case 'sesiones':
         this.novedadesDeEntrenamiento += 1;
+        return;
+      case 'tomas':
+        this.novedadesDeArchivos += 1;
+        return;
+      case 'pistas':
+        return this.#incorporarPista(novedad);
     }
+  }
+
+  async #incorporarPista(novedad: Extract<Novedad, { recurso: 'pistas' }>): Promise<void> {
+    const { id, datos, deshacer } = novedad;
+    if (this.#escrituras.tienePendiente(`pista ${id}`)) {
+      await deshacer();
+      return;
+    }
+    this.novedadesDeArchivos += 1;
+    this.oyenteDePista?.recibir(id, datos);
   }
 
   async #incorporarLetra(novedad: Extract<Novedad, { recurso: 'letras' }>): Promise<void> {

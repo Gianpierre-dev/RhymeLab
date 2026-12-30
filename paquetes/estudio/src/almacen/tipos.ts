@@ -1,5 +1,7 @@
 import type {
   Cambio,
+  DatosDePista as PistaEnLaNube,
+  DatosDeToma as TomaEnLaNube,
   DatosDeAjuste,
   DatosDeEstimulo,
   DatosDeLetra,
@@ -25,7 +27,12 @@ export interface RejillaDePista {
 
 export interface DatosDePista extends RejillaDePista {
   readonly nombre: string;
-  readonly archivo: Blob;
+  /** `null` mientras se descarga: solo puede faltar si está en la nube. */
+  readonly archivo: Blob | null;
+  /** El archivo ya confirmado en la nube. Falta si todavía no se respaldó. */
+  readonly archivoId?: string;
+  /** Falta en las que se guardaron antes de que hubiera respaldo. */
+  readonly duracionSegundos?: number;
 }
 
 export type DatosDeSesion = DatosDeSesionDeEntrenamiento;
@@ -41,8 +48,13 @@ export interface BeatDeToma {
 
 export interface DatosDeToma {
   readonly letraId: string;
-  /** WAV mono. Su primera muestra se capturó en el instante en que empezó el beat. */
-  readonly audio: Blob;
+  /**
+   * WAV mono. Su primera muestra se capturó en el instante en que empezó el beat. `null`
+   * mientras se descarga: solo puede faltar si está en la nube.
+   */
+  readonly audio: Blob | null;
+  /** El archivo ya confirmado en la nube. Falta si todavía no se respaldó. */
+  readonly archivoId?: string;
   readonly duracionSegundos: number;
   /** Segundos de la pista donde empezó el beat. */
   readonly inicioDePista: number;
@@ -66,9 +78,30 @@ export interface DatosPorRecurso {
 }
 export type RecursoLocal = keyof DatosPorRecurso;
 
-/** Los que se sincronizan con la API, en el orden en que se envían: una letra necesita su libreta. */
-export const RECURSOS_SINCRONIZADOS = ['libretas', 'letras', 'ajustes', 'estimulos', 'sesiones'] as const;
+/** Lo que viaja: igual que aquí, salvo que una pista o una toma nombra su archivo sin llevarlo. */
+export interface DatosEnLaNube extends Omit<DatosPorRecurso, 'pistas' | 'tomas'> {
+  readonly pistas: PistaEnLaNube;
+  readonly tomas: TomaEnLaNube;
+}
+
+/**
+ * Los que se sincronizan con la API, en el orden en que se envían: una letra necesita su libreta
+ * y una toma, su letra.
+ */
+export const RECURSOS_SINCRONIZADOS = [
+  'libretas',
+  'letras',
+  'ajustes',
+  'estimulos',
+  'sesiones',
+  'pistas',
+  'tomas',
+] as const;
 export type RecursoSincronizado = (typeof RECURSOS_SINCRONIZADOS)[number];
+
+/** Los que además tienen un archivo, que se respalda aparte. */
+export const RECURSOS_CON_ARCHIVO = ['pistas', 'tomas'] as const;
+export type RecursoConArchivo = (typeof RECURSOS_CON_ARCHIVO)[number];
 
 export interface RegistroLocal<TDatos> {
   readonly id: string;
@@ -114,12 +147,13 @@ export interface ColaDeCambios {
   /**
    * Cambios listos para enviar, uno por registro y en orden. Al tomarlo, un cambio queda
    * congelado: hasta confirmarlo se entrega siempre igual y con el mismo `idCambio`, y lo que
-   * se escriba después espera en otro cambio.
+   * se escriba después espera en otro cambio. Una pista o una toma sale cuando su archivo ya
+   * está en la nube.
    */
   tomar<R extends RecursoLocal>(
     recurso: R,
     limite?: number,
-  ): Promise<Cambio<DatosPorRecurso[R]>[]>;
+  ): Promise<Cambio<DatosEnLaNube[R]>[]>;
   /** El servidor guardó el cambio y el registro quedó en `version`. */
   confirmar(idCambio: string, version: number): Promise<void>;
 }
@@ -166,7 +200,10 @@ interface NovedadDe<R extends RecursoSincronizado> {
 export type Novedad = { [R in RecursoSincronizado]: NovedadDe<R> }[RecursoSincronizado];
 
 export interface ResumenDePendientes {
-  /** Registros con cambios sin subir, incluidos los detenidos. */
+  /**
+   * Registros con cambios sin subir, incluidos los detenidos. No cuenta las pistas y tomas que
+   * esperan su respaldo: eso se dice en cada una.
+   */
   readonly pendientes: number;
   readonly detenidos: number;
 }
@@ -181,17 +218,61 @@ export interface Sincronia {
    */
   aplicar<R extends RecursoSincronizado>(
     recurso: R,
-    pagina: Pick<RespuestaDeTraida<DatosPorRecurso[R]>, 'registros' | 'cursor'>,
+    pagina: Pick<RespuestaDeTraida<DatosEnLaNube[R]>, 'registros' | 'cursor'>,
   ): Promise<Novedad[]>;
   /** Actúa según lo que el servidor respondió a un cambio enviado. */
   resolver<R extends RecursoSincronizado>(
     recurso: R,
-    resultado: ResultadoCompleto<DatosPorRecurso[R]>,
+    resultado: ResultadoCompleto<DatosEnLaNube[R]>,
   ): Promise<Novedad[]>;
   /** El cambio no se vuelve a entregar hasta que su registro cambie o se llame a `liberar`. */
   detener(idCambio: string, motivo: MotivoDeEspera): Promise<void>;
   liberar(): Promise<void>;
   resumir(): Promise<ResumenDePendientes>;
+}
+
+/** Una pista o una toma, con lo que hace falta para mover su archivo. */
+export interface ArchivoGuardado {
+  readonly recurso: RecursoConArchivo;
+  readonly id: string;
+  /** Con el que se descargará de la nube. */
+  readonly nombre: string;
+  /** `null` si falta descargarlo. */
+  readonly archivo: Blob | null;
+  /** `null` si falta respaldarlo. */
+  readonly archivoId: string | null;
+  readonly duracionSegundos: number | null;
+  /** El servidor ya tiene el registro, no solo su archivo. */
+  readonly registrado: boolean;
+  /** Por qué el servidor no admitió el registro. */
+  readonly detenido: MotivoDeEspera | null;
+  /** Lo que se subía cuando se cerró la página; falta confirmarlo. */
+  readonly subidaEmpezada: string | null;
+  /** Veces seguidas que el servidor no reconoció el archivo ya confirmado. */
+  readonly rechazos: number;
+}
+
+/** Dónde está el archivo de cada pista y de cada toma. */
+export interface RespaldoLocal {
+  /** Los de todas las pistas y tomas, de la más antigua a la más nueva. */
+  listar(): Promise<ArchivoGuardado[]>;
+  /** Recuerda una subida para retomarla tras recargar. Su dirección no se guarda: es un permiso. */
+  empezarSubida(recurso: RecursoConArchivo, id: string, archivoId: string): Promise<void>;
+  olvidarSubida(recurso: RecursoConArchivo, id: string): Promise<void>;
+  /** El archivo está en la nube: ya se puede enviar su registro. */
+  confirmarSubida(
+    recurso: RecursoConArchivo,
+    id: string,
+    subido: { readonly archivoId: string; readonly duracionSegundos: number },
+  ): Promise<void>;
+  /** Guarda lo descargado, salvo que el registro ya use otro archivo. Devuelve si lo guardó. */
+  guardarDescarga(
+    recurso: RecursoConArchivo,
+    id: string,
+    descargado: { readonly archivoId: string; readonly archivo: Blob },
+  ): Promise<boolean>;
+  /** Quita lo recordado de registros que ya no están y da otra oportunidad a los rechazados. */
+  limpiar(): Promise<void>;
 }
 
 export interface Almacen {
@@ -205,6 +286,7 @@ export interface Almacen {
   readonly tomas: Coleccion<DatosDeToma>;
   readonly cambios: ColaDeCambios;
   readonly sincronia: Sincronia;
+  readonly respaldo: RespaldoLocal;
   /** Nunca se guardó una libreta, ni siquiera una ya eliminada. */
   estaPorEstrenar(): Promise<boolean>;
   leerDispositivo(): Promise<EstadoDelDispositivo>;

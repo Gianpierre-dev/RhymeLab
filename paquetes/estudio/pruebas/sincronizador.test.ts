@@ -177,13 +177,13 @@ describe('subida y bajada', () => {
     }
     await uno.sincronizar();
     expect(await uno.almacen.letras.listar()).toHaveLength(5);
-    // Tres de letras y una de cada uno de los otros cuatro recursos.
-    expect(servidor.paginasServidas).toBe(7);
+    // Tres de letras y una de cada uno de los otros seis recursos.
+    expect(servidor.paginasServidas).toBe(9);
 
     uno.novedades.length = 0;
     servidor.escribir('letras', LETRA_ID, LETRA);
     await uno.sincronizar();
-    expect(servidor.paginasServidas).toBe(12);
+    expect(servidor.paginasServidas).toBe(16);
     expect(uno.novedades.map(({ id }) => id)).toEqual([LETRA_ID]);
   });
 

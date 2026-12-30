@@ -2,6 +2,7 @@
   import { lineaActiva } from '@rhymelab/ritmo';
   import { untrack } from 'svelte';
   import type { CopiaLocal } from '../../copia-local.svelte';
+  import type { Cuenta } from '../../cuenta/cuenta.svelte';
   import type { Estudio } from '../../estudio.svelte';
   import type { Grabador } from '../../grabacion/grabador.svelte';
   import { lineasDeLetra } from '../../logica/lineas-de-letra';
@@ -13,11 +14,12 @@
 
   interface Props {
     copia: CopiaLocal;
+    cuenta: Cuenta;
     estudio: Estudio;
     grabador: Grabador;
   }
 
-  const { copia, estudio, grabador }: Props = $props();
+  const { copia, cuenta, estudio, grabador }: Props = $props();
   const id = $props.id();
 
   /** Solo importa en pantallas angostas, donde el panel se pliega bajo la letra. */
@@ -34,6 +36,10 @@
   $effect(() => {
     const letraId = copia.idAbierta;
     untrack(() => void grabador.usarLetra(letraId));
+  });
+
+  $effect(() => {
+    if (copia.novedadesDeArchivos > 0) untrack(() => void grabador.releerTomas());
   });
 
   $effect(() => {
@@ -103,7 +109,7 @@
     >
       <!-- La lista crece sin límite: va al final para no esconder la latencia. -->
       <CalibracionDeLatencia {grabador} />
-      <ListaDeTomas {copia} {grabador} />
+      <ListaDeTomas {copia} {cuenta} {grabador} />
     </div>
   </aside>
 </section>

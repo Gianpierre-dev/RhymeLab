@@ -16,12 +16,18 @@ function huellaDe({ pista, ajustes }: BeatDeToma): string {
   return [...comun, primerTiempo, velocidad, tono, ...region].join(' ');
 }
 
+/** Segundos. Cada navegador recorta distinto el silencio de los extremos de un MP3. */
+const DIFERENCIA_DE_LECTURA = 0.1;
+
+function esLaMismaPista(una: BeatDeToma['pista'], otra: BeatDeToma['pista']): boolean {
+  if (una === null || otra === null) return una === otra;
+  const diferencia = Math.abs(una.duracion - otra.duracion);
+  return una.nombre === otra.nombre && diferencia <= DIFERENCIA_DE_LECTURA;
+}
+
 /** Si el beat de ahora sirve para volver a oír lo que se grabó sobre otro. */
 export function compararBeats(grabado: BeatDeToma, actual: BeatDeToma): ParecidoDelBeat {
-  const mismaPista =
-    grabado.pista?.nombre === actual.pista?.nombre &&
-    grabado.pista?.duracion === actual.pista?.duracion;
-  if (!mismaPista) return 'otraPista';
+  if (!esLaMismaPista(grabado.pista, actual.pista)) return 'otraPista';
   return huellaDe(grabado) === huellaDe(actual) ? 'igual' : 'otrosAjustes';
 }
 

@@ -5,6 +5,7 @@ import type {
   RespuestaDeTraida,
 } from '@rhymelab/contratos';
 import { enTransaccion, esperar } from './base';
+import { aLaNube, desdeLaNube, sinArchivoEnLaNube } from './forma-en-la-nube';
 import {
   anotarCambio,
   borrarTomasDe,
@@ -24,25 +25,31 @@ import {
   fusionarAjustes,
   fusionarEstimulos,
   fusionarLibretas,
+  fusionarPistas,
   fusionarSesiones,
+  fusionarTomas,
   sonIguales,
   type TresVersiones,
 } from './fusion';
+import { contarRechazo, quitarSubida } from './respaldo';
 import {
+  RECURSOS_CON_ARCHIVO,
   RECURSOS_SINCRONIZADOS,
+  type DatosEnLaNube,
   type DatosPorRecurso,
   type MotivoDeEspera,
   type Novedad,
+  type RecursoConArchivo,
   type RecursoLocal,
   type RecursoSincronizado,
   type ResultadoCompleto,
   type ResumenDePendientes,
   type Sincronia,
 } from './tipos';
-import { VALIDADORES } from './validacion';
+import { VALIDADORES_DE_LA_NUBE } from './validacion';
 
 const CLAVE_DE_LOS_CURSORES = 'cursores';
-const ALMACENES = [...RECURSOS_SINCRONIZADOS, 'tomas', 'cambios', 'dispositivo'];
+const ALMACENES = [...RECURSOS_SINCRONIZADOS, 'cambios', 'subidas', 'dispositivo'];
 const LIBRETA_RECUPERADA: DatosDeLibreta = { nombre: 'Letras recuperadas', pronunciaciones: [] };
 
 type Registro = RegistroSincronizado<unknown>;
@@ -66,15 +73,37 @@ interface Enviado {
 const NADA_QUE_DESHACER = () => Promise.resolve();
 const datosDeFila = (fila: Fila | undefined): unknown =>
   fila === undefined || fila.eliminado ? null : fila.datos;
-const datosDe = (registro: Registro): unknown => (registro.eliminado ? null : registro.datos);
 
-/** El registro tal como lo tiene el servidor, sin nada pendiente. */
-function filaDelServidor(recurso: RecursoSincronizado, registro: Registro): Fila {
+const tieneArchivo = (recurso: RecursoLocal): recurso is RecursoConArchivo =>
+  (RECURSOS_CON_ARCHIVO as readonly string[]).includes(recurso);
+
+/** Si es una pista o una toma, y su archivo está en este dispositivo. */
+function guardaElArchivo(recurso: RecursoLocal, fila: Fila): boolean {
+  if (fila.eliminado || !tieneArchivo(recurso)) return false;
+  const { archivo, audio } = fila.datos as { archivo?: Blob | null; audio?: Blob | null };
+  return (archivo ?? audio ?? null) !== null;
+}
+
+/** Las filas guardan datos ya comprobados: el tipo de cada recurso se da por bueno. */
+const comoEnLaNube = (recurso: RecursoSincronizado, datos: unknown): unknown =>
+  aLaNube(recurso, datos as DatosPorRecurso[RecursoSincronizado]);
+const comoAqui = (recurso: RecursoSincronizado, datos: unknown, previos: unknown): unknown =>
+  desdeLaNube(
+    recurso,
+    datos as DatosEnLaNube[RecursoSincronizado],
+    (previos ?? undefined) as DatosPorRecurso[RecursoSincronizado] | undefined,
+  );
+
+/**
+ * El registro tal como lo tiene el servidor, sin nada pendiente. De una pista o una toma se
+ * queda el archivo que ya estaba aquí.
+ */
+function filaDelServidor(recurso: RecursoSincronizado, registro: Registro, previa?: Fila): Fila {
   const { id, version, actualizadoEn } = registro;
   const marcas = { id, version, actualizadoEn, pendiente: false };
   if (registro.eliminado) return { ...marcas, eliminado: true };
-  const { datos } = registro;
-  return { ...marcas, eliminado: false, datos, ...loConocido(recurso, datos) };
+  const datos = comoAqui(recurso, registro.datos, datosDeFila(previa));
+  return { ...marcas, eliminado: false, datos, ...loConocido(recurso, registro.datos) };
 }
 
 const quitarCambio = (transaccion: IDBTransaction, { orden }: FilaDeCambio) =>
@@ -114,26 +143,52 @@ async function liberarCambios(
   }
 }
 
+/** Es de una pista o una toma cuyo archivo todavía no está en la nube. */
+async function esperaSuRespaldo(
+  transaccion: IDBTransaction,
+  { recurso, id }: FilaDeCambio,
+): Promise<boolean> {
+  if (!tieneArchivo(recurso)) return false;
+  const fila = await leerFila(transaccion, recurso, id);
+  if (fila === undefined || fila.eliminado) return false;
+  return (fila.datos as { archivoId?: string }).archivoId === undefined;
+}
+
+/** La letra ya está en el servidor: sus tomas que la esperaban pueden salir. */
+async function liberarTomasDe(transaccion: IDBTransaction, letraId: string): Promise<void> {
+  const cambios = transaccion.objectStore('cambios');
+  for (const { id: tomaId } of await tomasDe(transaccion, letraId)) {
+    for (const cambio of await cambiosDe(transaccion, 'tomas', tomaId)) {
+      if (cambio.detenido !== 'letra_inexistente') continue;
+      const { orden, idCambio, recurso, id, envio } = cambio;
+      await esperar(cambios.put({ orden, idCambio, recurso, id, envio }));
+    }
+  }
+}
+
 /** Un conflicto entre letras no se fusiona: deja una copia. */
 type RecursoFusionable = Exclude<RecursoSincronizado, 'letras'>;
 
 const FUSIONES: {
   readonly [R in RecursoFusionable]: (
-    versiones: TresVersiones<DatosPorRecurso[R]>,
-  ) => DatosPorRecurso[R];
+    versiones: TresVersiones<DatosEnLaNube[R]>,
+  ) => DatosEnLaNube[R];
 } = {
   libretas: fusionarLibretas,
   ajustes: fusionarAjustes,
   estimulos: fusionarEstimulos,
   sesiones: fusionarSesiones,
+  pistas: fusionarPistas,
+  tomas: fusionarTomas,
 };
 
-function fusionar(recurso: RecursoFusionable, fila: Fila, remoto: unknown): unknown {
+/** Todo en la forma de la nube. */
+function fusionar(recurso: RecursoFusionable, versiones: TresVersiones<unknown>): unknown {
   // Cada recurso solo guarda sus propios datos, ya comprobados al escribirlos.
   const unir = FUSIONES[recurso] as (versiones: TresVersiones<unknown>) => unknown;
-  const fusionado = unir({ base: fila.conocido, local: fila.datos, remoto });
+  const fusionado = unir(versiones);
   // Juntas pueden pasar del máximo de palabras: entonces valen las de aquí.
-  return VALIDADORES[recurso](fusionado).valido ? fusionado : fila.datos;
+  return VALIDADORES_DE_LA_NUBE[recurso](fusionado).valido ? fusionado : versiones.local;
 }
 
 export class SincroniaLocal implements Sincronia {
@@ -152,7 +207,7 @@ export class SincroniaLocal implements Sincronia {
 
   aplicar<R extends RecursoSincronizado>(
     recurso: R,
-    { registros, cursor }: Pick<RespuestaDeTraida<DatosPorRecurso[R]>, 'registros' | 'cursor'>,
+    { registros, cursor }: Pick<RespuestaDeTraida<DatosEnLaNube[R]>, 'registros' | 'cursor'>,
   ): Promise<Novedad[]> {
     return this.#escribiendo(async (transaccion) => {
       const novedades: NovedadSuelta[] = [];
@@ -168,7 +223,7 @@ export class SincroniaLocal implements Sincronia {
 
   resolver<R extends RecursoSincronizado>(
     recurso: R,
-    resultado: ResultadoCompleto<DatosPorRecurso[R]>,
+    resultado: ResultadoCompleto<DatosEnLaNube[R]>,
   ): Promise<Novedad[]> {
     return this.#escribiendo(async (transaccion) => {
       const cambio = await buscarCambio(transaccion, resultado.idCambio);
@@ -186,7 +241,7 @@ export class SincroniaLocal implements Sincronia {
     await this.#escribiendo(async (transaccion) => {
       const cambio = await buscarCambio(transaccion, idCambio);
       if (cambio === undefined) return [];
-      const recurso = cambio.recurso as RecursoSincronizado;
+      const { recurso } = cambio;
       const fila = await leerFila(transaccion, recurso, cambio.id);
       // Se descongela: si el registro cambia, lo nuevo debe poder salir.
       if (fila !== undefined) {
@@ -203,11 +258,15 @@ export class SincroniaLocal implements Sincronia {
   }
 
   async resumir(): Promise<ResumenDePendientes> {
-    const cambios = await enTransaccion(this.#base, ['cambios'], 'readonly', (transaccion) =>
-      esperar(transaccion.objectStore('cambios').getAll() as IDBRequest<FilaDeCambio[]>),
-    );
-    const sincronizados: readonly RecursoLocal[] = RECURSOS_SINCRONIZADOS;
-    const propios = cambios.filter(({ recurso }) => sincronizados.includes(recurso));
+    const almacenes = [...RECURSOS_CON_ARCHIVO, 'cambios'];
+    const propios = await enTransaccion(this.#base, almacenes, 'readonly', async (transaccion) => {
+      const cambios = transaccion.objectStore('cambios').getAll() as IDBRequest<FilaDeCambio[]>;
+      const contables: FilaDeCambio[] = [];
+      for (const cambio of await esperar(cambios)) {
+        if (!(await esperaSuRespaldo(transaccion, cambio))) contables.push(cambio);
+      }
+      return contables;
+    });
     const contar = (filas: readonly FilaDeCambio[]) =>
       new Set(filas.map(({ recurso, id }) => `${recurso} ${id}`)).size;
     return {
@@ -226,7 +285,7 @@ export class SincroniaLocal implements Sincronia {
   /** Si esta versión de la app no entiende el registro, es mejor no tocar lo que hay. */
   #seEntiende(recurso: RecursoSincronizado, registro: Registro): boolean {
     if (registro.eliminado) return true;
-    const resultado = VALIDADORES[recurso](registro.datos);
+    const resultado = VALIDADORES_DE_LA_NUBE[recurso](registro.datos);
     if (!resultado.valido) this.#alEncontrarDano?.(recurso, registro.id, resultado.motivo);
     return resultado.valido;
   }
@@ -240,6 +299,10 @@ export class SincroniaLocal implements Sincronia {
     const { id } = registro;
     const previa = await leerFila(transaccion, recurso, id);
     if (previa !== undefined && previa.version >= registro.version) return null;
+    if (recurso === 'tomas' && registro.eliminado && previa?.eliminado === true) {
+      // Se borró con su letra en los dos lados: ya no hay nada que enviar.
+      await quitarCambiosDe(transaccion, recurso, id);
+    }
     if ((await cambiosDe(transaccion, recurso, id)).length > 0) return null;
     if (recurso === 'libretas' && registro.eliminado && previa !== undefined && !previa.eliminado) {
       const seConserva = (await letrasDe(transaccion, id)).some(({ pendiente }) => pendiente);
@@ -251,10 +314,11 @@ export class SincroniaLocal implements Sincronia {
     }
 
     const tomas = recurso === 'letras' && registro.eliminado ? await tomasDe(transaccion, id) : [];
-    await ponerFila(transaccion, recurso, filaDelServidor(recurso, registro));
+    const fila = filaDelServidor(recurso, registro, previa);
+    await ponerFila(transaccion, recurso, fila);
     if (tomas.length > 0) await borrarTomasDe(transaccion, id);
     const previos = datosDeFila(previa);
-    const datos = datosDe(registro);
+    const datos = datosDeFila(fila);
     if (previos === null && datos === null) return null;
     const deshacer = () => this.#deshacer(recurso, registro, previa, tomas);
     return { recurso, id, previos, datos, deshacer };
@@ -281,7 +345,7 @@ export class SincroniaLocal implements Sincronia {
     enviado: Enviado,
     resultado: Resultado,
   ): Promise<NovedadSuelta[]> {
-    const { cambio } = enviado;
+    const { recurso, cambio } = enviado;
     const eraEliminacion = cambio.envio?.eliminado === true;
     switch (resultado.estado) {
       case 'aplicado':
@@ -289,7 +353,10 @@ export class SincroniaLocal implements Sincronia {
         // Se hizo lugar: puede que lo que no cabía ahora entre.
         if (eraEliminacion) {
           await liberarCambios(transaccion, ({ detenido }) => detenido === 'cuota_excedida');
+        } else if (recurso === 'letras') {
+          await liberarTomasDe(transaccion, cambio.id);
         }
+        if (tieneArchivo(recurso)) await quitarSubida(transaccion, recurso, cambio.id);
         return [];
       case 'inexistente':
         if (eraEliminacion) await confirmarCambio(transaccion, cambio, 0);
@@ -311,6 +378,14 @@ export class SincroniaLocal implements Sincronia {
   ): Promise<NovedadSuelta[]> {
     if (motivo === 'cambio_reutilizado') {
       await volverAEnviar(transaccion, enviado);
+      return [];
+    }
+    const { recurso, fila } = enviado;
+    if (motivo === 'archivo_inexistente' && tieneArchivo(recurso) && guardaElArchivo(recurso, fila)) {
+      // Aquí sigue estando: se respalda de nuevo.
+      const datos = sinArchivoEnLaNube(fila.datos as DatosPorRecurso[RecursoConArchivo]);
+      await contarRechazo(transaccion, recurso, fila.id);
+      await volverAEnviar(transaccion, enviado, { datos });
       return [];
     }
     if (motivo !== 'libreta_inexistente') {
@@ -358,11 +433,15 @@ export class SincroniaLocal implements Sincronia {
       await quitarCambiosDe(transaccion, recurso, id);
       await ponerFila(transaccion, recurso, filaDelServidor(recurso, actual));
       if (actual.eliminado) return [];
-      const novedad = { recurso, id, previos: null, datos: actual.datos, recuperado: true } as const;
+      const datos = comoAqui(recurso, actual.datos, null);
+      const novedad = { recurso, id, previos: null, datos, recuperado: true } as const;
       return [{ ...novedad, deshacer: NADA_QUE_DESHACER }];
     }
     // Borrado aquí después de enviarlo, o borrado allá y editado aquí: vale lo de aquí.
     if (fila.eliminado || actual.eliminado) {
+      if (!fila.eliminado && tieneArchivo(recurso)) {
+        return this.#resolverArchivoBorrado(transaccion, enviado, recurso, actual);
+      }
       await volverAEnviar(transaccion, enviado, { version: actual.version });
       return [];
     }
@@ -371,16 +450,41 @@ export class SincroniaLocal implements Sincronia {
       return [];
     }
 
-    const datos = fusionar(recurso, fila, actual.datos);
-    if (sonIguales(datos, actual.datos)) {
+    const local = comoEnLaNube(recurso, fila.datos);
+    const fusionado = fusionar(recurso, { base: fila.conocido, local, remoto: actual.datos });
+    const datos = comoAqui(recurso, fusionado, fila.datos);
+    if (sonIguales(fusionado, actual.datos)) {
       await quitarCambiosDe(transaccion, recurso, id);
-      await ponerFila(transaccion, recurso, filaDelServidor(recurso, actual));
+      await ponerFila(transaccion, recurso, filaDelServidor(recurso, actual, fila));
     } else {
       const { version } = actual;
       await volverAEnviar(transaccion, enviado, { version, datos, conocido: actual.datos });
     }
-    if (sonIguales(datos, fila.datos)) return [];
+    if (sonIguales(fusionado, local)) return [];
     return [{ recurso, id, previos: fila.datos, datos, deshacer: NADA_QUE_DESHACER }];
+  }
+
+  /**
+   * Una pista o una toma editada aquí y borrada allá, donde también se borró su archivo. Vuelve
+   * si el archivo está aquí; si no, no queda qué conservar.
+   */
+  async #resolverArchivoBorrado(
+    transaccion: IDBTransaction,
+    enviado: Enviado,
+    recurso: RecursoConArchivo,
+    actual: Registro,
+  ): Promise<NovedadSuelta[]> {
+    const { fila } = enviado;
+    if (guardaElArchivo(recurso, fila)) {
+      const datos = sinArchivoEnLaNube(fila.datos as DatosPorRecurso[RecursoConArchivo]);
+      await volverAEnviar(transaccion, enviado, { version: actual.version, datos });
+      return [];
+    }
+    await quitarCambiosDe(transaccion, recurso, fila.id);
+    await ponerFila(transaccion, recurso, filaDelServidor(recurso, actual));
+    return [
+      { recurso, id: fila.id, previos: fila.datos, datos: null, deshacer: NADA_QUE_DESHACER },
+    ];
   }
 
   /** La letra queda como en el servidor, y lo escrito aquí, incluido lo último, en la copia. */
@@ -423,7 +527,7 @@ export class SincroniaLocal implements Sincronia {
         recurso: 'letras',
         id,
         previos: datosDeFila(fila),
-        datos: datosDe(actual),
+        datos: actual.eliminado ? null : actual.datos,
         copiaId: copia.id,
         deshacer: NADA_QUE_DESHACER,
       },

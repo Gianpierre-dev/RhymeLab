@@ -21,6 +21,10 @@ export const MIGRACIONES: readonly Migracion[] = [
   (base) => {
     base.createObjectStore('estimulos', { keyPath: 'id' });
   },
+  (base) => {
+    // Lo que falta para respaldar cada pista y cada toma. Las que ya había se respaldan solas.
+    base.createObjectStore('subidas', { keyPath: ['recurso', 'id'] });
+  },
 ];
 
 const falloDe = (error: DOMException | null, mensaje: string) => error ?? new Error(mensaje);

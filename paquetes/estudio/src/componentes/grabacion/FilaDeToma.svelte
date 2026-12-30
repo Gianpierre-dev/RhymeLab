@@ -2,16 +2,19 @@
   import type { Grabador, Toma } from '../../grabacion/grabador.svelte';
   import { latenciaTotal } from '../../logica/preferencias-de-grabacion';
   import { describirBeat, formatearDuracion } from '../../logica/tomas';
+  import type { EstadoDeRespaldo } from '../../respaldo/texto-de-estado';
   import BotonDeIcono from '../biblioteca/BotonDeIcono.svelte';
+  import EstadoDelRespaldo from '../EstadoDelRespaldo.svelte';
 
   interface Props {
     grabador: Grabador;
     toma: Toma;
+    respaldo: EstadoDeRespaldo | undefined;
     tituloDeLetra: string;
     alBorrar: () => void;
   }
 
-  const { grabador, toma, tituloDeLetra, alBorrar }: Props = $props();
+  const { grabador, toma, respaldo, tituloDeLetra, alBorrar }: Props = $props();
 
   const FECHA = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
   /** Segundos. Por debajo solo varía la estimación del navegador, y no se oye. */
@@ -22,6 +25,7 @@
   const sonando = $derived(grabador.idSonando === toma.id);
   const parecido = $derived(grabador.parecidoDe(toma));
   const ocupado = $derived(grabador.fase !== 'reposo' && grabador.fase !== 'escuchando');
+  const descargando = $derived(datos.audio === null);
   const otraLatencia = $derived(
     Math.abs(datos.latencia - latenciaTotal(grabador.preferencias)) >= NOTABLE,
   );
@@ -33,6 +37,7 @@
       <span class="tabular-nums">{fecha}</span>
       <span class="font-letra tabular-nums">· {formatearDuracion(datos.duracionSegundos)}</span>
       <span class="block text-xs break-words text-tenue">{describirBeat(datos.beat)}</span>
+      <EstadoDelRespaldo estado={respaldo} />
     </p>
     <BotonDeIcono etiqueta={`Borrar la toma del ${fecha}`} icono="borrar" alPulsar={alBorrar} />
   </div>
@@ -64,7 +69,7 @@
       type="button"
       class="boton"
       aria-label={`${sonando ? 'Detener' : 'Escuchar'} la toma del ${fecha}`}
-      disabled={ocupado || (parecido === 'otrosAjustes' && !sonando)}
+      disabled={ocupado || descargando || (parecido === 'otrosAjustes' && !sonando)}
       onclick={() => (sonando ? grabador.dejarDeEscuchar() : void grabador.escuchar(toma))}
     >
       {sonando ? 'Detener' : 'Escuchar'}
@@ -73,7 +78,10 @@
       type="button"
       class="boton"
       aria-label={`Exportar la mezcla de la toma del ${fecha}`}
-      disabled={ocupado || parecido === 'otraPista' || grabador.idExportando !== null}
+      disabled={ocupado ||
+        descargando ||
+        parecido === 'otraPista' ||
+        grabador.idExportando !== null}
       onclick={() => void grabador.exportar(toma, tituloDeLetra)}
     >
       {grabador.idExportando === toma.id ? 'Exportando' : 'Exportar mezcla'}

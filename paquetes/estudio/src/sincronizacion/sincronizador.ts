@@ -8,7 +8,7 @@ import type {
 import {
   RECURSOS_SINCRONIZADOS,
   type Almacen,
-  type DatosPorRecurso,
+  type DatosEnLaNube,
   type Novedad,
   type RecursoSincronizado,
   type ResultadoCompleto,
@@ -24,16 +24,16 @@ export interface Transporte {
   /** Un resultado por cambio, en el mismo orden. */
   enviar<R extends RecursoSincronizado>(
     recurso: R,
-    cambios: readonly Cambio<DatosPorRecurso[R]>[],
-  ): Promise<readonly ResultadoDeCambio<DatosPorRecurso[R]>[]>;
+    cambios: readonly Cambio<DatosEnLaNube[R]>[],
+  ): Promise<readonly ResultadoDeCambio<DatosEnLaNube[R]>[]>;
   traer<R extends RecursoSincronizado>(
     recurso: R,
     desde: number,
-  ): Promise<RespuestaDeTraida<DatosPorRecurso[R]>>;
+  ): Promise<RespuestaDeTraida<DatosEnLaNube[R]>>;
   leer<R extends RecursoSincronizado>(
     recurso: R,
     id: string,
-  ): Promise<RegistroSincronizado<DatosPorRecurso[R]>>;
+  ): Promise<RegistroSincronizado<DatosEnLaNube[R]>>;
 }
 
 export interface OpcionesDelSincronizador {
@@ -90,7 +90,7 @@ export class Sincronizador {
 
   async #enviar<R extends RecursoSincronizado>(
     recurso: R,
-    lote: readonly Cambio<DatosPorRecurso[R]>[],
+    lote: readonly Cambio<DatosEnLaNube[R]>[],
   ): Promise<void> {
     let resultados;
     try {
@@ -109,7 +109,7 @@ export class Sincronizador {
   /** Uno solo puede hacer fallar el envío entero: se prueba de a uno para detener solo ese. */
   async #apartarNoAdmitido<R extends RecursoSincronizado>(
     recurso: R,
-    lote: readonly Cambio<DatosPorRecurso[R]>[],
+    lote: readonly Cambio<DatosEnLaNube[R]>[],
     error: unknown,
   ): Promise<void> {
     const [primero] = lote;
@@ -124,8 +124,8 @@ export class Sincronizador {
 
   async #completar<R extends RecursoSincronizado>(
     recurso: R,
-    resultado: ResultadoDeCambio<DatosPorRecurso[R]>,
-  ): Promise<ResultadoCompleto<DatosPorRecurso[R]>> {
+    resultado: ResultadoDeCambio<DatosEnLaNube[R]>,
+  ): Promise<ResultadoCompleto<DatosEnLaNube[R]>> {
     if (resultado.estado === 'conflicto') {
       return { ...resultado, actual: await this.#conDatos(recurso, resultado.actual) };
     }
@@ -138,8 +138,8 @@ export class Sincronizador {
 
   #conDatos<R extends RecursoSincronizado>(
     recurso: R,
-    registro: RegistroInformado<DatosPorRecurso[R]>,
-  ): Promise<RegistroSincronizado<DatosPorRecurso[R]>> {
+    registro: RegistroInformado<DatosEnLaNube[R]>,
+  ): Promise<RegistroSincronizado<DatosEnLaNube[R]>> {
     if ('datosOmitidos' in registro) return this.#transporte.leer(recurso, registro.id);
     return Promise.resolve(registro);
   }

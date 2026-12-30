@@ -2,6 +2,7 @@ import type { Usuario } from '@rhymelab/contratos';
 import type { Deposito } from '../almacen/rescate';
 import type { ResumenDePendientes } from '../almacen/tipos';
 import type { CopiaLocal } from '../copia-local.svelte';
+import type { EstadosDeRespaldo } from '../respaldo/texto-de-estado';
 import type { EstadoDeCiclo } from '../sincronizacion/programador';
 import { guardarCuenta, leerCuenta } from './cuenta-guardada';
 
@@ -21,6 +22,8 @@ export class Cuenta {
   readonly usuario: Usuario | null;
   estado = $state.raw<EstadoDeLaCuenta>({ fase: 'sinCuenta' });
   resumen = $state.raw<ResumenDePendientes>({ pendientes: 0, detenidos: 0 });
+  /** Dónde está el archivo de cada pista y toma. `null` sin cuenta o si el servidor no los guarda. */
+  respaldo = $state.raw<EstadosDeRespaldo | null>(null);
   /** Ya terminó una sincronización: lo que se ve es todo lo que hay en la cuenta. */
   estaAlDia = $state(false);
   dialogoAbierto = $state(false);

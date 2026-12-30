@@ -23,6 +23,12 @@ export const PAUSA_ENTRE_VISITAS = 5_000;
 /** Cuánto se aparta cada reintento de su espera, para que no coincidan todos los clientes. */
 const VARIACION = 0.25;
 
+/** Milisegundos hasta el próximo intento, cada vez más. `azar` va de 0 a 1. */
+export function esperaCreciente(fallosSeguidos: number, azar: number): number {
+  const espera = Math.min(REINTENTO_MAXIMO, PRIMER_REINTENTO * 2 ** fallosSeguidos);
+  return espera * (1 + VARIACION * (2 * azar - 1));
+}
+
 export type Motivo = 'ahora' | 'pestana' | 'guardado';
 
 export interface OpcionesDelProgramador {
@@ -156,9 +162,8 @@ export class Programador {
       this.#noAntesDe = Date.now() + falla.esperaMs;
       return falla.esperaMs;
     }
-    const espera = Math.min(REINTENTO_MAXIMO, PRIMER_REINTENTO * 2 ** this.#fallosSeguidos);
+    const espera = esperaCreciente(this.#fallosSeguidos, (this.#opciones.azar ?? Math.random)());
     this.#fallosSeguidos += 1;
-    const azar = (this.#opciones.azar ?? Math.random)();
-    return espera * (1 + VARIACION * (2 * azar - 1));
+    return espera;
   }
 }

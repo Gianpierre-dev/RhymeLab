@@ -6,7 +6,7 @@ import type {
   RespuestaDeTraida,
   ResultadoDeCambio,
 } from '@rhymelab/contratos';
-import type { DatosPorRecurso, RecursoSincronizado } from '../src/almacen/tipos';
+import type { DatosEnLaNube, RecursoSincronizado } from '../src/almacen/tipos';
 import { ErrorDeApi, FallaDeConexion } from '../src/red/cliente';
 import type { Transporte } from '../src/sincronizacion/sincronizador';
 
@@ -30,6 +30,8 @@ interface Envio {
 export class ServidorFalso implements Transporte {
   readonly filas = new Map<string, FilaDelServidor>();
   readonly envios: Envio[] = [];
+  /** Los confirmados que una pista o una toma puede usar. */
+  readonly archivos = new Set<string>();
   registrosPorPagina = 100;
   /** Responde los conflictos sin su contenido, como cuando la respuesta pesa demasiado. */
   omiteDatos = false;
@@ -46,8 +48,8 @@ export class ServidorFalso implements Transporte {
 
   async enviar<R extends RecursoSincronizado>(
     recurso: R,
-    cambios: readonly Cambio<DatosPorRecurso[R]>[],
-  ): Promise<ResultadoDeCambio<DatosPorRecurso[R]>[]> {
+    cambios: readonly Cambio<DatosEnLaNube[R]>[],
+  ): Promise<ResultadoDeCambio<DatosEnLaNube[R]>[]> {
     this.#cortar('antes');
     this.envios.push(structuredClone({ recurso, cambios }));
     if (cambios.some(({ id }) => id === this.idNoAdmitido)) {
@@ -56,13 +58,13 @@ export class ServidorFalso implements Transporte {
     const resultados = cambios.map((cambio) => this.#aplicar(recurso, cambio));
     await this.alAtender();
     this.#cortar('despues');
-    return resultados as ResultadoDeCambio<DatosPorRecurso[R]>[];
+    return resultados as ResultadoDeCambio<DatosEnLaNube[R]>[];
   }
 
   traer<R extends RecursoSincronizado>(
     recurso: R,
     desde: number,
-  ): Promise<RespuestaDeTraida<DatosPorRecurso[R]>> {
+  ): Promise<RespuestaDeTraida<DatosEnLaNube[R]>> {
     this.#cortar('antes');
     this.paginasServidas += 1;
     const siguientes = [...this.filas.values()]
@@ -79,7 +81,7 @@ export class ServidorFalso implements Transporte {
   leer<R extends RecursoSincronizado>(
     recurso: R,
     id: string,
-  ): Promise<RegistroSincronizado<DatosPorRecurso[R]>> {
+  ): Promise<RegistroSincronizado<DatosEnLaNube[R]>> {
     return Promise.resolve(presentar<R>(this.#fila(recurso, id)));
   }
 
@@ -87,18 +89,37 @@ export class ServidorFalso implements Transporte {
   escribir<R extends RecursoSincronizado>(
     recurso: R,
     id: string,
-    datos: DatosPorRecurso[R] | null,
+    datos: DatosEnLaNube[R] | null,
   ): void {
+    const anterior = this.#archivoDe(recurso, id);
+    const { archivoId } = (datos ?? {}) as { archivoId?: string };
+    if (anterior !== undefined && anterior !== archivoId) this.archivos.delete(anterior);
     this.#guardar(recurso, id, datos);
-    if (recurso !== 'libretas' || datos !== null) return;
-    for (const fila of this.filas.values()) {
-      const suya = fila.recurso === 'letras' ? (fila.datos as { libretaId: string } | null) : null;
-      if (suya?.libretaId === id) this.#guardar('letras', fila.id, null);
+    if (datos !== null) return;
+    if (recurso === 'libretas') this.#borrarLosDe('letras', 'libretaId', id);
+    if (recurso === 'letras') this.#borrarLosDe('tomas', 'letraId', id);
+  }
+
+  confirmarArchivo(): string {
+    const id = crypto.randomUUID();
+    this.archivos.add(id);
+    return id;
+  }
+
+  #archivoDe(recurso: RecursoSincronizado, id: string): string | undefined {
+    const datos = this.filas.get(`${recurso}:${id}`)?.datos as { archivoId?: string } | null | undefined;
+    return datos?.archivoId;
+  }
+
+  #borrarLosDe(recurso: 'letras' | 'tomas', campo: string, id: string): void {
+    for (const fila of [...this.filas.values()]) {
+      const datos = fila.datos as Record<string, unknown> | null;
+      if (fila.recurso === recurso && datos?.[campo] === id) this.escribir(recurso, fila.id, null);
     }
   }
 
-  datosDe<R extends RecursoSincronizado>(recurso: R, id: string): DatosPorRecurso[R] | null {
-    return (this.filas.get(`${recurso}:${id}`)?.datos ?? null) as DatosPorRecurso[R] | null;
+  datosDe<R extends RecursoSincronizado>(recurso: R, id: string): DatosEnLaNube[R] | null {
+    return (this.filas.get(`${recurso}:${id}`)?.datos ?? null) as DatosEnLaNube[R] | null;
   }
 
   textos(): string[] {
@@ -165,7 +186,7 @@ export class ServidorFalso implements Transporte {
       return this.#informarCopia(cambio, copiaId);
     }
     if (cambio.eliminado) this.escribir(recurso, id, null);
-    else this.#guardar(recurso, id, cambio.datos);
+    else this.escribir(recurso, id, cambio.datos as DatosEnLaNube[typeof recurso]);
     const { version } = this.#fila(recurso, id);
     this.#aplicados.set(idCambio, { huella, resultado: { version } });
     return { idCambio, id, estado: 'aplicado', version };
@@ -176,6 +197,9 @@ export class ServidorFalso implements Transporte {
     datos: unknown,
     previa: FilaDelServidor | undefined,
   ): MotivoDeRechazo | null {
+    if (recurso === 'pistas' || recurso === 'tomas') {
+      return this.#motivoDelArchivo(datos as { archivoId: string; letraId?: string });
+    }
     if (recurso !== 'letras') return null;
     const { libretaId } = datos as { libretaId: string };
     if ((this.filas.get(`libretas:${libretaId}`)?.datos ?? null) === null) {
@@ -183,6 +207,13 @@ export class ServidorFalso implements Transporte {
     }
     const esNueva = previa === undefined || previa.datos === null;
     return esNueva && this.textos().length >= this.maximoDeLetras ? 'cuota_excedida' : null;
+  }
+
+  #motivoDelArchivo({ archivoId, letraId }: { archivoId: string; letraId?: string }) {
+    if (letraId !== undefined && (this.filas.get(`letras:${letraId}`)?.datos ?? null) === null) {
+      return 'letra_inexistente';
+    }
+    return this.archivos.has(archivoId) ? null : 'archivo_inexistente';
   }
 
   #rechazar(
@@ -209,8 +240,8 @@ function presentar<R extends RecursoSincronizado>({
   id,
   version,
   datos,
-}: FilaDelServidor): RegistroSincronizado<DatosPorRecurso[R]> {
+}: FilaDelServidor): RegistroSincronizado<DatosEnLaNube[R]> {
   const marcas = { id, version, actualizadoEn: '2026-12-29T10:00:00.000Z' };
   if (datos === null) return { ...marcas, eliminado: true };
-  return { ...marcas, eliminado: false, datos: structuredClone(datos) as DatosPorRecurso[R] };
+  return { ...marcas, eliminado: false, datos: structuredClone(datos) as DatosEnLaNube[R] };
 }

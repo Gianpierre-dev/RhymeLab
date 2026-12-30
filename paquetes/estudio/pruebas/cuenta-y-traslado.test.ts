@@ -66,7 +66,7 @@ describe('trasladar', () => {
     expect(await destino.letras.leer(LETRA_ID)).toMatchObject({ version: 0, pendiente: true, datos: LETRA });
     expect((await destino.ajustes.leer(ID_DE_AJUSTES))?.datos).toEqual(AJUSTES);
     const pista = await destino.pistas.leer(PISTA_ID);
-    expect([...new Uint8Array((await pista?.datos.archivo.arrayBuffer()) ?? [])]).toEqual([1, 2, 250]);
+    expect([...new Uint8Array((await pista?.datos.archivo?.arrayBuffer()) ?? [])]).toEqual([1, 2, 250]);
     expect(await destino.tomas.listar()).toHaveLength(1);
     expect(await destino.leerDispositivo()).toEqual({ letraAbierta: LETRA_ID, pistaAbierta: PISTA_ID });
     expect((await destino.cambios.tomar('letras')).map(({ id }) => id)).toEqual([LETRA_ID]);

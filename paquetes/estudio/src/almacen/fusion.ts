@@ -1,5 +1,5 @@
 import type { DatosDeAjuste, DatosDeEstimulo, DatosDeLibreta } from '@rhymelab/contratos';
-import type { DatosDeSesion } from './tipos';
+import type { DatosDeSesion, DatosEnLaNube } from './tipos';
 
 export interface TresVersiones<T> {
   /** Lo último en que los dos lados coincidían, si se sabe. */
@@ -71,6 +71,39 @@ export function fusionarEstimulos({
 /** Una sesión solo crece mientras se entrena: vale la que duró más. */
 export function fusionarSesiones({ local, remoto }: TresVersiones<DatosDeSesion>): DatosDeSesion {
   return remoto.duracionSegundos > local.duracionSegundos ? remoto : local;
+}
+
+type PistaEnLaNube = DatosEnLaNube['pistas'];
+type TomaEnLaNube = DatosEnLaNube['tomas'];
+
+const rejillaDe = ({ bpm, compas, primerTiempo }: PistaEnLaNube) => ({ bpm, compas, primerTiempo });
+const archivoDe = ({ archivoId, duracionSegundos }: PistaEnLaNube | TomaEnLaNube) => ({
+  archivoId,
+  duracionSegundos,
+});
+
+/** La rejilla va entera: el BPM de un lado con el primer tiempo del otro no sería de ninguno. */
+export function fusionarPistas({
+  base,
+  local,
+  remoto,
+}: TresVersiones<PistaEnLaNube>): PistaEnLaNube {
+  return {
+    nombre: elegir(base?.nombre, local.nombre, remoto.nombre),
+    ...elegir(base && archivoDe(base), archivoDe(local), archivoDe(remoto)),
+    ...elegir(base && rejillaDe(base), rejillaDe(local), rejillaDe(remoto)),
+  };
+}
+
+/** Lo grabado no cambia: solo dónde está, a qué letra pertenece y cómo se alinea. */
+export function fusionarTomas({ base, local, remoto }: TresVersiones<TomaEnLaNube>): TomaEnLaNube {
+  return {
+    ...remoto,
+    ...elegir(base && archivoDe(base), archivoDe(local), archivoDe(remoto)),
+    letraId: elegir(base?.letraId, local.letraId, remoto.letraId),
+    latencia: elegir(base?.latencia, local.latencia, remoto.latencia),
+    desfase: elegir(base?.desfase, local.desfase, remoto.desfase),
+  };
 }
 
 /** Ajuste por ajuste. Sin base, valen los de la cuenta: los de aquí pueden ser los iniciales. */

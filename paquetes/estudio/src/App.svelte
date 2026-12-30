@@ -42,8 +42,7 @@
       import('./reproductor-guardado'),
       import('./componentes/reproductor/PanelDelReproductor.svelte'),
     ]);
-    await enlazarReproductor(copia);
-    return panel.default;
+    return { PanelDelReproductor: panel.default, biblioteca: await enlazarReproductor(copia) };
   }
 
   async function cargarEntrenador() {
@@ -181,7 +180,7 @@
           {#await cargarGrabacion()}
             {@render avisoDeCarga('Cargando la grabación')}
           {:then { VistaDeGrabacion, grabador }}
-            <VistaDeGrabacion {copia} {estudio} {grabador} />
+            <VistaDeGrabacion {copia} {cuenta} {estudio} {grabador} />
           {:catch}
             {@render avisoDeFallo(
               'No se pudo cargar la grabación. Revisa tu conexión y ábrela de nuevo.',
@@ -227,8 +226,8 @@
   {#if beatAbierto}
     {#await cargarReproductor()}
       {@render avisoDeCarga('Cargando el reproductor')}
-    {:then PanelDelReproductor}
-      <PanelDelReproductor />
+    {:then { PanelDelReproductor, biblioteca }}
+      <PanelDelReproductor {copia} {cuenta} {biblioteca} />
     {:catch}
       {@render avisoDeFallo(
         'No se pudo cargar el reproductor. Revisa tu conexión y ábrelo de nuevo.',

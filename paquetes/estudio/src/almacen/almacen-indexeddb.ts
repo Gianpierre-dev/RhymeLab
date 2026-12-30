@@ -1,5 +1,6 @@
 import { LIMITES, type Cambio } from '@rhymelab/contratos';
 import { abrirBase, enTransaccion, esperar } from './base';
+import { aLaNube } from './forma-en-la-nube';
 import {
   borrarLetrasDe,
   borrarTomasDe,
@@ -7,18 +8,22 @@ import {
   confirmarCambio,
   escribir,
   leerFila,
+  leerTodas,
   type Fila,
   type FilaDeCambio,
 } from './filas';
+import { RespaldoEnLaBase } from './respaldo';
 import { SincroniaLocal } from './sincronia';
 import type {
   Almacen,
   Coleccion,
   ColaDeCambios,
+  DatosEnLaNube,
   DatosPorRecurso,
   EstadoDelDispositivo,
   RecursoLocal,
   RegistroLocal,
+  RespaldoLocal,
   Sincronia,
 } from './tipos';
 import { VALIDADORES } from './validacion';
@@ -45,7 +50,7 @@ class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurs
 
   async listar(): Promise<RegistroLocal<DatosPorRecurso[R]>[]> {
     const filas = await enTransaccion(this.#base, [this.#recurso], 'readonly', (transaccion) =>
-      esperar(transaccion.objectStore(this.#recurso).getAll() as IDBRequest<Fila[]>),
+      leerTodas(transaccion, this.#recurso),
     );
     return filas.map((fila) => this.#comprobar(fila)).filter((registro) => registro !== undefined);
   }
@@ -114,14 +119,18 @@ class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurs
   }
 }
 
-/** Congela lo que hay ahora en el registro. `undefined` si está dañado: el servidor lo rechazaría. */
+/**
+ * Congela lo que hay ahora en el registro. `undefined` si está dañado, porque el servidor lo
+ * rechazaría, o si su archivo todavía no está en la nube.
+ */
 function prepararEnvio({ idCambio, recurso, id }: FilaDeCambio, fila: Fila | undefined) {
   if (fila === undefined) return undefined;
   const identidad = { idCambio, id, versionConocida: fila.version };
   if (fila.eliminado) return { ...identidad, eliminado: true } as const;
   const resultado = VALIDADORES[recurso](fila.datos);
   if (!resultado.valido) return undefined;
-  return { ...identidad, eliminado: false, datos: resultado.datos } as const;
+  const datos = aLaNube(recurso, resultado.datos);
+  return datos === null ? undefined : ({ ...identidad, eliminado: false, datos } as const);
 }
 
 class ColaLocal implements ColaDeCambios {
@@ -134,7 +143,7 @@ class ColaLocal implements ColaDeCambios {
   tomar<R extends RecursoLocal>(
     recurso: R,
     limite: number = LIMITES.cambiosPorEnvio,
-  ): Promise<Cambio<DatosPorRecurso[R]>[]> {
+  ): Promise<Cambio<DatosEnLaNube[R]>[]> {
     return enTransaccion(this.#base, [recurso, 'cambios'], 'readwrite', async (transaccion) => {
       const cambios = transaccion.objectStore('cambios');
       const anotados = await esperar(
@@ -155,7 +164,7 @@ class ColaLocal implements ColaDeCambios {
         if (anotado.envio === null) await esperar(cambios.put({ ...anotado, envio }));
         envios.push(envio);
       }
-      return envios as Cambio<DatosPorRecurso[R]>[];
+      return envios as Cambio<DatosEnLaNube[R]>[];
     });
   }
 
@@ -180,6 +189,7 @@ class AlmacenIndexedDb implements Almacen {
   readonly tomas;
   readonly cambios: ColaDeCambios;
   readonly sincronia: Sincronia;
+  readonly respaldo: RespaldoLocal;
   readonly #base: IDBDatabase;
 
   constructor(base: IDBDatabase, alEncontrarDano: OpcionesDelAlmacen['alEncontrarDano']) {
@@ -193,6 +203,7 @@ class AlmacenIndexedDb implements Almacen {
     this.tomas = new ColeccionLocal(base, 'tomas', alEncontrarDano);
     this.cambios = new ColaLocal(base);
     this.sincronia = new SincroniaLocal(base, alEncontrarDano);
+    this.respaldo = new RespaldoEnLaBase(base);
   }
 
   async estaPorEstrenar(): Promise<boolean> {
@@ -217,7 +228,7 @@ class AlmacenIndexedDb implements Almacen {
   }
 
   async vaciar(): Promise<void> {
-    const registros = [...TODOS_LOS_RECURSOS, 'cambios'];
+    const registros = [...TODOS_LOS_RECURSOS, 'cambios', 'subidas'];
     await enTransaccion(this.#base, [...registros, 'dispositivo'], 'readwrite', async (transaccion) => {
       for (const nombre of registros) await esperar(transaccion.objectStore(nombre).clear());
       const { vista, grabacion } = await leerEstadoDelDispositivo(transaccion);

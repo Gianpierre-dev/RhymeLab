@@ -131,7 +131,7 @@ export class Grabador {
     this.salir();
     this.#letraId = letraId;
     this.tomas = [];
-    await this.#releerTomas();
+    await this.releerTomas();
   }
 
   /** Suelta el micrófono y deja todo en silencio. Una grabación en curso se guarda. */
@@ -296,7 +296,8 @@ export class Grabador {
     this.dejarDeEscuchar();
     if (this.fase !== 'reposo') return;
     const parecido = this.parecidoDe(toma);
-    if (parecido === 'otrosAjustes') return;
+    const { audio: archivo } = toma.datos;
+    if (parecido === 'otrosAjustes' || archivo === null) return;
     this.fase = 'escuchando';
     this.idSonando = toma.id;
     this.error = '';
@@ -305,7 +306,7 @@ export class Grabador {
     try {
       const { contexto } = reproductor;
       await contexto.resume();
-      const audio = await contexto.decodeAudioData(await toma.datos.audio.arrayBuffer());
+      const audio = await contexto.decodeAudioData(await archivo.arrayBuffer());
       if (intento !== this.#intento) return;
       const conBeat = parecido === 'igual';
       const inicio = conBeat ? await this.#ponerBeat(toma) : contexto.currentTime;
@@ -430,7 +431,8 @@ export class Grabador {
       const { almacen } = this.#copia;
       if (almacen === null) throw new Error('La copia local no está disponible.');
       await tarea(almacen);
-      await this.#releerTomas();
+      await this.releerTomas();
+      this.#copia.alCambiarArchivos();
       return true;
     } catch (error) {
       this.#fallar(`${fallo} ${motivoDe(error)}`, error);
@@ -438,13 +440,17 @@ export class Grabador {
     }
   }
 
-  async #releerTomas(): Promise<void> {
+  /** También cuando llegan de otro dispositivo. */
+  async releerTomas(): Promise<void> {
     const letraId = this.#letraId;
     const todas = (await this.#copia.almacen?.tomas.listar()) ?? [];
     if (letraId !== this.#letraId) return;
-    this.tomas = todas
+    const tomas = todas
       .filter(({ datos }) => datos.letraId === letraId)
       .toSorted((una, otra) => otra.datos.grabadaEn.localeCompare(una.datos.grabadaEn));
+    // Si se borró en otro dispositivo, su botón para detenerla desaparece con ella.
+    if (!tomas.some(({ id }) => id === this.idSonando)) this.dejarDeEscuchar();
+    this.tomas = tomas;
   }
 
   #fallar(mensaje: string, error: unknown): void {

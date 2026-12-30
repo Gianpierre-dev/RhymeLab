@@ -3,18 +3,22 @@ import {
   esquemaDatosDeEstimulo,
   esquemaDatosDeLetra,
   esquemaDatosDeLibreta,
+  esquemaDatosDePista,
+  esquemaDatosDeToma,
   MODOS_DE_ENTRENAMIENTO,
   UNIDADES_DE_CAMBIO,
 } from '@rhymelab/contratos';
 import { crearLoop, crearRejilla, crearReproduccion } from '@rhymelab/ritmo';
 import { rejillaDe, type AjustesDeRitmo } from '../logica/transporte';
 import { validarCon, type Validador } from '../logica/validar';
+import { desdeLaNube } from './forma-en-la-nube';
 import { sanearSesion } from './sesion-admisible';
 import type {
   BeatDeToma,
   DatosDePista,
   DatosDeSesion,
   DatosDeToma,
+  DatosEnLaNube,
   DatosPorRecurso,
   RecursoLocal,
 } from './tipos';
@@ -31,9 +35,18 @@ const esFecha = (valor: unknown) => typeof valor === 'string' && !Number.isNaN(D
 const esUnoDe = (opciones: readonly string[], valor: unknown) =>
   typeof valor === 'string' && opciones.includes(valor);
 
+/** El archivo está aquí o, si todavía no se descargó, en la nube. */
+function esArchivo(archivo: unknown, archivoId: unknown): boolean {
+  if (archivoId !== undefined && typeof archivoId !== 'string') return false;
+  return archivo instanceof Blob || (archivo === null && archivoId !== undefined);
+}
+
+const esDuracion = (valor: unknown) => Number.isFinite(valor) && Number(valor) > 0;
+
 function esPista(valor: unknown): valor is DatosDePista {
-  if (!esObjeto(valor) || !(valor.archivo instanceof Blob)) return false;
+  if (!esObjeto(valor) || !esArchivo(valor.archivo, valor.archivoId)) return false;
   if (typeof valor.nombre !== 'string' || !esObjeto(valor.compas)) return false;
+  if (valor.duracionSegundos !== undefined && !esDuracion(valor.duracionSegundos)) return false;
   try {
     // `ritmo` decide qué rejilla es válida.
     const { bpm, compas, primerTiempo } = valor as unknown as DatosDePista;
@@ -92,12 +105,11 @@ function esBeatDeToma(valor: unknown): valor is BeatDeToma {
 }
 
 function esToma(valor: unknown): valor is DatosDeToma {
-  if (!esObjeto(valor) || !(valor.audio instanceof Blob)) return false;
+  if (!esObjeto(valor) || !esArchivo(valor.audio, valor.archivoId)) return false;
   const { letraId, duracionSegundos, inicioDePista, latencia, desfase, beat, grabadaEn } = valor;
   return (
     typeof letraId === 'string' &&
-    Number.isFinite(duracionSegundos) &&
-    Number(duracionSegundos) > 0 &&
+    esDuracion(duracionSegundos) &&
     Number.isFinite(inicioDePista) &&
     Number.isFinite(latencia) &&
     Number.isInteger(desfase) &&
@@ -114,4 +126,26 @@ export const VALIDADORES: { readonly [R in RecursoLocal]: Validador<DatosPorRecu
   sesiones: validarSesion,
   estimulos: validarCon(esquemaDatosDeEstimulo),
   tomas: conComprobacion(esToma, 'La toma guardada no es válida.'),
+};
+
+const comoPistaEnLaNube = validarCon(esquemaDatosDePista);
+const comoTomaEnLaNube = validarCon(esquemaDatosDeToma);
+
+/** Lo que llega del servidor: además de cumplir el contrato, tiene que servir aquí. */
+export const VALIDADORES_DE_LA_NUBE: {
+  readonly [R in keyof DatosEnLaNube]: Validador<DatosEnLaNube[R]>;
+} = {
+  ...VALIDADORES,
+  pistas: (valor) => {
+    const leida = comoPistaEnLaNube(valor);
+    if (!leida.valido) return leida;
+    const local = VALIDADORES.pistas(desdeLaNube('pistas', leida.datos, undefined));
+    return local.valido ? leida : local;
+  },
+  tomas: (valor) => {
+    const leida = comoTomaEnLaNube(valor);
+    if (!leida.valido) return leida;
+    const local = VALIDADORES.tomas(desdeLaNube('tomas', leida.datos, undefined));
+    return local.valido ? leida : local;
+  },
 };

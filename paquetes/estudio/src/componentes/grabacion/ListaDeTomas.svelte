@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CopiaLocal } from '../../copia-local.svelte';
+  import type { Cuenta } from '../../cuenta/cuenta.svelte';
   import type { Grabador, Toma } from '../../grabacion/grabador.svelte';
   import { VOLUMEN_MAXIMO } from '../../logica/preferencias-de-grabacion';
   import { formatearDuracion } from '../../logica/tomas';
@@ -10,10 +11,11 @@
 
   interface Props {
     copia: CopiaLocal;
+    cuenta: Cuenta;
     grabador: Grabador;
   }
 
-  const { copia, grabador }: Props = $props();
+  const { copia, cuenta, grabador }: Props = $props();
 
   let pedido = $state.raw<Pedido | null>(null);
   let abierto = $state(false);
@@ -28,7 +30,9 @@
       tipo: 'borrado',
       titulo: 'Borrar toma',
       descripcion: `Vas a borrar una toma de ${formatearDuracion(datos.duracionSegundos)}.`,
-      consecuencia: 'Se borrará tu voz grabada. No se puede deshacer.',
+      consecuencia: copia.conCuenta
+        ? 'Se borrará tu voz grabada en todos tus dispositivos. No se puede deshacer.'
+        : 'Se borrará tu voz grabada. No se puede deshacer.',
       accion: 'Borrar toma',
       alAceptar: () => grabador.borrar(id),
     };
@@ -70,6 +74,7 @@
         <FilaDeToma
           {grabador}
           {toma}
+          respaldo={cuenta.respaldo?.get(toma.id)}
           tituloDeLetra={copia.letraAbierta?.titulo ?? ''}
           alBorrar={() => pedirBorrado(toma)}
         />

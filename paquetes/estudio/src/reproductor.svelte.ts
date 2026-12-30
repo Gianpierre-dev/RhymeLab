@@ -50,7 +50,7 @@ export interface Arranque {
 
 /** Se entera de lo que hay que guardar de la pista. */
 export interface OyenteDePista {
-  alCargar(archivo: File, rejilla: RejillaDePista): void;
+  alCargar(archivo: File, rejilla: RejillaDePista, duracionSegundos: number): void;
   /** Cambió la rejilla de la pista cargada. */
   alAjustar(rejilla: RejillaDePista): void;
   alQuitar(): void;
@@ -167,6 +167,12 @@ export class Reproductor {
     void this.#aplicarEnMarcha();
   }
 
+  /** La rejilla cambió en otro dispositivo: ya está guardada. */
+  recibirRejilla({ bpm, compas, primerTiempo }: RejillaDePista): void {
+    this.ajustes = { ...this.ajustes, bpm, compas, primerTiempo };
+    void this.#aplicarEnMarcha();
+  }
+
   marcarPrimerTiempo(tiempo: number): void {
     this.ajustar({ primerTiempo: tiempo });
     this.aviso = 'Primer tiempo marcado';
@@ -186,14 +192,16 @@ export class Reproductor {
     }
     if (!(await this.#abrirPista(archivo, archivo.name))) return;
     this.aviso = `Pista cargada: ${archivo.name}`;
-    this.oyente?.alCargar(archivo, this.#rejillaDePista);
+    this.oyente?.alCargar(archivo, this.#rejillaDePista, this.#duracion ?? 0);
     this.detectar();
   }
 
-  /** Vuelve a poner una pista guardada, con la rejilla que tenía. */
-  async restaurarPista({ archivo, nombre, bpm, compas, primerTiempo }: DatosDePista): Promise<void> {
-    if (!(await this.#abrirPista(archivo, nombre))) return;
+  /** Vuelve a poner una pista guardada, con la rejilla que tenía. Devuelve si se pudo. */
+  async restaurarPista(pista: DatosDePista): Promise<boolean> {
+    const { archivo, nombre, bpm, compas, primerTiempo } = pista;
+    if (archivo === null || !(await this.#abrirPista(archivo, nombre))) return false;
     this.ajustes = { ...this.ajustes, bpm, compas, primerTiempo };
+    return true;
   }
 
   /** Devuelve si se pudo leer. */

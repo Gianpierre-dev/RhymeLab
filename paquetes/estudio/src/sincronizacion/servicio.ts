@@ -6,6 +6,7 @@ import { pedirUsuario } from '../cuenta/sesion';
 import { ErrorDeApi, FallaDeConexion } from '../red/cliente';
 import { mensajeDeError } from '../red/mensajes';
 import { conTurno } from '../red/turno';
+import { iniciarRespaldo } from '../respaldo/servicio';
 import { Programador, type Falla } from './programador';
 import { Sincronizador } from './sincronizador';
 import { transporteHttp } from './transporte-http';
@@ -53,17 +54,21 @@ export function iniciarSincronizacion({
     if (id !== usuario.id) throw new ErrorDeApi(401, 'sin_sesion', 'La sesión es de otra cuenta.');
   }
 
+  const enSesion = <T>(tarea: () => Promise<T>): Promise<T> =>
+    conTurno(async () => {
+      await comprobarSesion();
+      return tarea();
+    });
+
   async function contar(): Promise<void> {
     cuenta.resumen = await almacen.sincronia.resumir();
   }
 
   async function sincronizar(): Promise<void> {
     try {
-      await conTurno(async () => {
-        await comprobarSesion();
-        await sincronizador.ejecutar();
-      });
+      await enSesion(() => sincronizador.ejecutar());
       cuenta.estaAlDia = true;
+      respaldo.alSincronizar();
       await copia.estrenarSiHaceFalta();
     } finally {
       await contar();
@@ -78,8 +83,21 @@ export function iniciarSincronizacion({
     estaVisible: () => !document.hidden,
   });
 
+  const respaldo = iniciarRespaldo({
+    almacen,
+    usuario,
+    enSesion,
+    mostrar: (estados) => (cuenta.respaldo = estados),
+    alSubir: () => programador.pedir('ahora'),
+    alBajar: () => {
+      copia.novedadesDeArchivos += 1;
+      canal.postMessage(null);
+    },
+  });
+
   copia.alGuardar = () => {
     void contar();
+    respaldo.revisar();
     programador.pedir('guardado');
   };
   window.addEventListener('online', () => programador.pedir('ahora'));
@@ -88,8 +106,10 @@ export function iniciarSincronizacion({
     if (!document.hidden) programador.pedir('pestana');
   });
 
-  const sincronizarYa = () =>
+  const sincronizarYa = () => {
+    respaldo.reintentar();
     void almacen.sincronia.liberar().finally(() => programador.pedir('ahora'));
+  };
   async function ponerAlDia(): Promise<void> {
     await copia.guardarTodo();
     try {

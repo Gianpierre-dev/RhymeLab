@@ -60,6 +60,7 @@ export async function exportarMezcla(
   opciones: OpcionesDeExportacion,
 ): Promise<Blob> {
   const { frecuencia, volumenDeVoz, volumenDeBeat } = opciones;
+  if (toma.audio === null) throw new Error('Su audio todavía se está descargando.');
   const lector = new OfflineAudioContext(1, 1, frecuencia);
   const audio = await lector.decodeAudioData(await toma.audio.arrayBuffer());
   const { latencia } = toma;

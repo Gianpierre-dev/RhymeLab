@@ -129,8 +129,8 @@ describe('ida y vuelta', () => {
       compas: { pulsos: 6, figura: 8 },
       primerTiempo: 0.37,
     });
-    expect(datos?.archivo.type).toBe('audio/wav');
-    expect([...new Uint8Array((await datos?.archivo.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
+    expect(datos?.archivo?.type).toBe('audio/wav');
+    expect([...new Uint8Array((await datos?.archivo?.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
   });
 
   it('una toma conserva su audio y en qué condiciones se grabó', async () => {
@@ -142,9 +142,10 @@ describe('ida y vuelta', () => {
     const { audio, ...datos } = registro?.datos ?? TOMA;
     const { audio: original, ...esperados } = TOMA;
     expect(datos).toEqual(esperados);
-    expect(audio.type).toBe('audio/wav');
-    expect(await audio.arrayBuffer()).toEqual(await original.arrayBuffer());
-    expect((await almacen.cambios.tomar('tomas')).map(({ id }) => id)).toEqual([TOMA_ID]);
+    expect(audio?.type).toBe('audio/wav');
+    expect(await audio?.arrayBuffer()).toEqual(await original?.arrayBuffer());
+    // Su registro espera a que el audio esté en la nube.
+    expect(await almacen.cambios.tomar('tomas')).toEqual([]);
   });
 
   it('lo que no existe se lee como undefined', async () => {
@@ -384,6 +385,9 @@ describe('registro dañado', () => {
     ['libretas', { nombre: 'Sin diccionario' }],
     ['ajustes', { perfil: 'marciano', tolerancia: 'estricta', alcanceVersos: 4 }],
     ['pistas', { ...PISTA, archivo: 'no es un archivo' }],
+    // Sin archivo aquí ni en la nube.
+    ['pistas', { ...PISTA, archivo: null }],
+    ['tomas', { ...TOMA, audio: null }],
     ['pistas', { ...PISTA, bpm: 0 }],
     ['pistas', { ...PISTA, compas: { pulsos: 4, figura: 5 } }],
     ['pistas', { ...PISTA, primerTiempo: Number.NaN }],
@@ -481,7 +485,7 @@ describe('migración de esquema', () => {
     expect(await migrado.sesiones.leer(SESION_ID)).toMatchObject({ version: 3, datos: SESION });
     const pista = (await migrado.pistas.leer(PISTA_ID))?.datos;
     expect(pista).toMatchObject({ nombre: PISTA.nombre, bpm: PISTA.bpm });
-    expect([...new Uint8Array((await pista?.archivo.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
+    expect([...new Uint8Array((await pista?.archivo?.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
     expect((await migrado.cambios.tomar('letras')).map(({ idCambio }) => idCambio)).toEqual(['uno']);
     expect(await migrado.leerDispositivo()).toEqual({ letraAbierta: LETRA_ID });
     await migrado.tomas.guardar(TOMA_ID, TOMA);

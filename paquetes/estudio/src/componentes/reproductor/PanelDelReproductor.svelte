@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { CopiaLocal } from '../../copia-local.svelte';
+  import type { Cuenta } from '../../cuenta/cuenta.svelte';
+  import type { PistaGuardada } from '../../reproductor-guardado';
   import { reproductor } from '../../reproductor.svelte';
   import ControlDeCompas from './ControlDeCompas.svelte';
   import ControlDeLoop from './ControlDeLoop.svelte';
@@ -9,6 +12,14 @@
   import Transporte from './Transporte.svelte';
   import VelocidadYTono from './VelocidadYTono.svelte';
 
+  interface Props {
+    copia: CopiaLocal;
+    cuenta: Cuenta;
+    /** `null` si el navegador no deja guardar. */
+    biblioteca: PistaGuardada | null;
+  }
+
+  const { copia, cuenta, biblioteca }: Props = $props();
   const id = $props.id();
 
   /** Solo importa en pantallas angostas, para dejarle lugar a la letra mientras suena. */
@@ -69,6 +80,15 @@
         <VelocidadYTono {reproductor} />
       {/if}
     </div>
+    {#if biblioteca !== null && copia.conCuenta}
+      {#await import('./TusPistas.svelte') then { default: TusPistas }}
+        <TusPistas {copia} {cuenta} {biblioteca} />
+      {:catch}
+        <p role="alert" class="text-sm text-aviso">
+          No se pudieron cargar tus pistas. Revisa tu conexión y abre Beat de nuevo.
+        </p>
+      {/await}
+    {/if}
   </div>
 
   <p role="alert" class="px-4 pb-3 text-sm text-aviso empty:hidden">{reproductor.error}</p>

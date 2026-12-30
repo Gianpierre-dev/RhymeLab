@@ -45,6 +45,13 @@ describe('beat de una toma frente al actual', () => {
     expect(compararBeats(beatCon(), beatCon({ bpm: 100 }))).toBe('otrosAjustes');
   });
 
+  it('la misma pista leída en otro navegador puede durar unos milisegundos distinto', () => {
+    const enOtro = { ...PISTA, duracion: PISTA.duracion + 0.05 };
+    expect(compararBeats(beatCon({}, PISTA), beatCon({}, enOtro))).toBe('igual');
+    const otra = { ...PISTA, duracion: PISTA.duracion + 0.5 };
+    expect(compararBeats(beatCon({}, PISTA), beatCon({}, otra))).toBe('otraPista');
+  });
+
   it('distingue otra pista, o el paso de pista a beat sintetizado', () => {
     const otra = { ...PISTA, duracion: 90 };
     expect(compararBeats(beatCon({}, PISTA), beatCon({}, otra))).toBe('otraPista');
