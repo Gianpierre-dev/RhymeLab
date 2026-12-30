@@ -1,4 +1,4 @@
-import type { ModoDeEntrenamiento } from '../../almacen/tipos';
+import type { ModoDeEntrenamiento } from '@rhymelab/contratos';
 import { CONCEPTOS } from './conceptos';
 import { PALABRAS } from './palabras';
 import { SITUACIONES } from './situaciones';

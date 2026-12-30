@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { LIMITES } from '@rhymelab/contratos';
   import type { CopiaLocal, ResumenDeLetra, ResumenDeLibreta } from '../../copia-local.svelte';
+  import type { Cuenta } from '../../cuenta/cuenta.svelte';
   import BotonDeIcono from './BotonDeIcono.svelte';
   import FilaDeLetra from './FilaDeLetra.svelte';
   import DialogoDePedido from './DialogoDePedido.svelte';
@@ -7,13 +9,16 @@
 
   interface Props {
     copia: CopiaLocal;
+    cuenta: Cuenta;
     id: string;
     /** Una letra quedó abierta en el editor. */
     alAbrir: () => void;
   }
 
-  const { copia, id, alAbrir }: Props = $props();
+  const { copia, cuenta, id, alAbrir }: Props = $props();
 
+  /** Lo escrito en el buscador; mientras haya algo, los resultados ocupan el lugar de la lista. */
+  let buscado = $state('');
   let pedido = $state.raw<Pedido | null>(null);
   let abierto = $state(false);
   let botonDeLibreta = $state<HTMLButtonElement>();
@@ -130,7 +135,40 @@
     </button>
   </div>
 
-  <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-3">
+  <search class="border-b border-borde px-4 py-3">
+    <label for="{id}-buscar" class="mb-1 block text-xs text-tenue">Buscar en tus letras</label>
+    <input
+      id="{id}-buscar"
+      type="search"
+      class="campo"
+      autocomplete="off"
+      maxlength={LIMITES.textoDeBusqueda}
+      bind:value={buscado}
+    />
+  </search>
+
+  {#if buscado.trim() !== ''}
+    {#await import('./ResultadosDeBusqueda.svelte')}
+      <p class="px-4 py-3 text-sm text-tenue">Cargando la búsqueda</p>
+    {:then { default: ResultadosDeBusqueda }}
+      <ResultadosDeBusqueda
+        {copia}
+        {cuenta}
+        {buscado}
+        alElegir={(letraId: string) => void avisarSiAbre(copia.abrir(letraId))}
+      />
+    {:catch}
+      <p role="alert" class="px-4 py-3 text-sm text-aviso">
+        No se pudo cargar la búsqueda. Revisa tu conexión y vuelve a escribir.
+      </p>
+    {/await}
+  {/if}
+  <div
+    class={[
+      'min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-3',
+      buscado.trim() === '' ? 'flex' : 'hidden',
+    ]}
+  >
     {#each copia.libretas as libreta (libreta.id)}
       <section aria-labelledby="{id}-{libreta.id}">
         <div class="flex items-center">

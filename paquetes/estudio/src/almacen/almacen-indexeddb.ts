@@ -176,6 +176,7 @@ class AlmacenIndexedDb implements Almacen {
   readonly ajustes;
   readonly pistas;
   readonly sesiones;
+  readonly estimulos;
   readonly tomas;
   readonly cambios: ColaDeCambios;
   readonly sincronia: Sincronia;
@@ -188,6 +189,7 @@ class AlmacenIndexedDb implements Almacen {
     this.ajustes = new ColeccionLocal(base, 'ajustes', alEncontrarDano);
     this.pistas = new ColeccionLocal(base, 'pistas', alEncontrarDano);
     this.sesiones = new ColeccionLocal(base, 'sesiones', alEncontrarDano);
+    this.estimulos = new ColeccionLocal(base, 'estimulos', alEncontrarDano);
     this.tomas = new ColeccionLocal(base, 'tomas', alEncontrarDano);
     this.cambios = new ColaLocal(base);
     this.sincronia = new SincroniaLocal(base, alEncontrarDano);

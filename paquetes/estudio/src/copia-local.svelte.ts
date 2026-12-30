@@ -1,5 +1,10 @@
 import type { EditorState } from '@codemirror/state';
-import { ID_DE_AJUSTES, type DatosDeAjuste, type DatosDeLibreta } from '@rhymelab/contratos';
+import {
+  ID_DE_AJUSTES,
+  type DatosDeAjuste,
+  type DatosDeEstimulo,
+  type DatosDeLibreta,
+} from '@rhymelab/contratos';
 import type { PalabraPronunciada } from '@rhymelab/motor';
 import { abrirAlmacen, nombreDeLaBase } from './almacen/almacen-indexeddb';
 import { aplicarEscritura, type Escritura } from './almacen/escrituras';
@@ -66,6 +71,8 @@ export class CopiaLocal implements OyenteDeEstudio {
   /** Resultado de la última acción, para lectores de pantalla. */
   aviso = $state('');
   novedad = $state.raw<AvisoDeNovedad | null>(null);
+  /** Sube cada vez que llegan sesiones o estímulos: quien los muestra debe volver a leerlos. */
+  novedadesDeEntrenamiento = $state(0);
 
   readonly letraAbierta = $derived(this.letras.find(({ id }) => id === this.idAbierta));
   readonly libretaAbierta = $derived(
@@ -343,6 +350,30 @@ export class CopiaLocal implements OyenteDeEstudio {
     );
   }
 
+  guardarEstimulo(id: string, datos: DatosDeEstimulo): Promise<boolean> {
+    return this.#cambiarEstimulos('No se pudo guardar el estímulo.', (almacen) =>
+      almacen.estimulos.guardar(id, datos),
+    );
+  }
+
+  borrarEstimulo(id: string): Promise<boolean> {
+    return this.#cambiarEstimulos('No se pudo eliminar el estímulo.', (almacen) =>
+      almacen.estimulos.borrar(id),
+    );
+  }
+
+  #cambiarEstimulos(
+    fallo: string,
+    cambiar: (almacen: Almacen) => Promise<void>,
+  ): Promise<boolean> {
+    return this.#intentar(fallo, async () => {
+      const { almacen } = this;
+      if (almacen === null) throw new Error('La copia local no está disponible.');
+      await this.#escrituras.enExclusiva(() => cambiar(almacen));
+      this.alGuardar();
+    });
+  }
+
   /** Aplica el cambio, relee las listas y, si se borró la letra abierta, muestra otra. */
   #cambiarLista(
     fallo: string,
@@ -392,6 +423,7 @@ export class CopiaLocal implements OyenteDeEstudio {
     return this.#escrituras.enExclusiva(async () => {
       const { almacen, libretaAbierta, idAbierta } = this;
       if (almacen === null) return;
+      this.novedadesDeEntrenamiento += 1;
       await this.#ponerListasAlDia(almacen, libretaAbierta?.id);
       if (idAbierta === null || idAbierta !== this.idAbierta) return;
       const letra = await almacen.letras.leer(idAbierta);
@@ -425,6 +457,10 @@ export class CopiaLocal implements OyenteDeEstudio {
         return this.#incorporarLibreta(novedad);
       case 'ajustes':
         if (novedad.datos !== null) this.#incorporarAjustes(novedad.previos, novedad.datos);
+        return;
+      case 'estimulos':
+      case 'sesiones':
+        this.novedadesDeEntrenamiento += 1;
     }
   }
 

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { CopiaLocal } from '../copia-local.svelte';
   import type { Cuenta } from '../cuenta/cuenta.svelte';
+  import type { TipoDeDialogo } from '../logica/dialogos-de-letra';
+  import BotonDeIcono from './biblioteca/BotonDeIcono.svelte';
   import AvisoDeNovedad from './cuenta/AvisoDeNovedad.svelte';
   import BotonDeCuenta from './cuenta/BotonDeCuenta.svelte';
   import EstadoDeSincronizacion from './cuenta/EstadoDeSincronizacion.svelte';
@@ -16,6 +18,8 @@
     alAlternarBiblioteca: () => void;
     alAlternarEntrenador: () => void;
     alAlternarGrabacion: () => void;
+    /** Pide el historial o los enlaces de la letra abierta. */
+    alPedirDeLetra: (tipo: TipoDeDialogo) => void;
   }
 
   const {
@@ -28,6 +32,7 @@
     alAlternarBiblioteca,
     alAlternarEntrenador,
     alAlternarGrabacion,
+    alPedirDeLetra,
   }: Props = $props();
 </script>
 
@@ -56,6 +61,20 @@
       <span class="shrink-0 rounded border border-control px-1.5 py-0.5 text-xs">
         Copia<span class="max-sm:sr-only">&nbsp;en conflicto</span>
       </span>
+    {/if}
+    {#if copia.letraAbierta}
+      <div class="flex shrink-0">
+        <BotonDeIcono
+          etiqueta="Historial de la letra"
+          icono="historial"
+          alPulsar={() => alPedirDeLetra('historial')}
+        />
+        <BotonDeIcono
+          etiqueta="Compartir la letra"
+          icono="compartir"
+          alPulsar={() => alPedirDeLetra('compartir')}
+        />
+      </div>
     {/if}
     <span class="ml-auto shrink-0"><EstadoDeGuardado {copia} /></span>
     <EstadoDeSincronizacion {cuenta} />

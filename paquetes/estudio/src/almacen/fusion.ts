@@ -1,4 +1,5 @@
-import type { DatosDeAjuste, DatosDeLibreta } from '@rhymelab/contratos';
+import type { DatosDeAjuste, DatosDeEstimulo, DatosDeLibreta } from '@rhymelab/contratos';
+import type { DatosDeSesion } from './tipos';
 
 export interface TresVersiones<T> {
   /** Lo último en que los dos lados coincidían, si se sabe. */
@@ -54,6 +55,22 @@ export function fusionarLibretas({
       remoto.pronunciaciones,
     ),
   };
+}
+
+export function fusionarEstimulos({
+  base,
+  local,
+  remoto,
+}: TresVersiones<DatosDeEstimulo>): DatosDeEstimulo {
+  return {
+    modo: elegir(base?.modo, local.modo, remoto.modo),
+    texto: elegir(base?.texto, local.texto, remoto.texto),
+  };
+}
+
+/** Una sesión solo crece mientras se entrena: vale la que duró más. */
+export function fusionarSesiones({ local, remoto }: TresVersiones<DatosDeSesion>): DatosDeSesion {
+  return remoto.duracionSegundos > local.duracionSegundos ? remoto : local;
 }
 
 /** Ajuste por ajuste. Sin base, valen los de la cuenta: los de aquí pueden ser los iniciales. */

@@ -1,4 +1,6 @@
-import type { DatosDeSesion, Intervalo, ModoDeEntrenamiento } from '../almacen/tipos';
+import type { ModoDeEntrenamiento } from '@rhymelab/contratos';
+import { sanearSesion } from '../almacen/sesion-admisible';
+import type { DatosDeSesion, Intervalo } from '../almacen/tipos';
 import type { CambioDeEstimulo, ProgramaDeCambios } from './cambios';
 import type { Rotacion } from './rotacion';
 
@@ -44,14 +46,15 @@ export class SesionDeEntrenamiento {
     const { modo, intervalo, rotacion, iniciadaEn } = this.#definicion;
     const cantidad = this.#mostrados(instante);
     if (cantidad === 0) return null;
-    return {
+    // El reloj del equipo puede atrasarse a mitad de la sesión: no debe terminar antes de empezar.
+    return sanearSesion({
       modo,
       intervalo,
       iniciadaEn: new Date(iniciadaEn).toISOString(),
       finalizadaEn: new Date(finalizadaEn).toISOString(),
       duracionSegundos: Math.max(0, Math.round((finalizadaEn - iniciadaEn) / 1000)),
       estimulos: Array.from({ length: cantidad }, (_, i) => rotacion.ver(i)),
-    };
+    });
   }
 
   /** Cierra la sesión: la próxima con la misma rotación sigue por lo que no se mostró. */

@@ -1,8 +1,10 @@
 import type {
   Cambio,
   DatosDeAjuste,
+  DatosDeEstimulo,
   DatosDeLetra,
   DatosDeLibreta,
+  DatosDeSesionDeEntrenamiento,
   MotivoDeRechazo,
   RegistroSincronizado,
   RespuestaDeTraida,
@@ -26,32 +28,9 @@ export interface DatosDePista extends RejillaDePista {
   readonly archivo: Blob;
 }
 
-export const MODOS_DE_ENTRENAMIENTO = [
-  'palabras',
-  'conceptos',
-  'terminaciones',
-  'situaciones',
-] as const;
-export type ModoDeEntrenamiento = (typeof MODOS_DE_ENTRENAMIENTO)[number];
-
-export const UNIDADES_DE_CAMBIO = ['compases', 'segundos'] as const;
-
+export type DatosDeSesion = DatosDeSesionDeEntrenamiento;
 /** Cada cuánto cambia el estímulo. */
-export interface Intervalo {
-  readonly unidad: (typeof UNIDADES_DE_CAMBIO)[number];
-  readonly cada: number;
-}
-
-export interface DatosDeSesion {
-  readonly modo: ModoDeEntrenamiento;
-  readonly intervalo: Intervalo;
-  /** Fechas ISO. */
-  readonly iniciadaEn: string;
-  readonly finalizadaEn: string;
-  readonly duracionSegundos: number;
-  /** Los que se mostraron, en orden. */
-  readonly estimulos: readonly string[];
-}
+export type Intervalo = DatosDeSesion['intervalo'];
 
 /** Sobre qué se grabó una toma, para volver a oírla en las mismas condiciones. */
 export interface BeatDeToma {
@@ -82,12 +61,13 @@ export interface DatosPorRecurso {
   readonly ajustes: DatosDeAjuste;
   readonly pistas: DatosDePista;
   readonly sesiones: DatosDeSesion;
+  readonly estimulos: DatosDeEstimulo;
   readonly tomas: DatosDeToma;
 }
 export type RecursoLocal = keyof DatosPorRecurso;
 
 /** Los que se sincronizan con la API, en el orden en que se envían: una letra necesita su libreta. */
-export const RECURSOS_SINCRONIZADOS = ['libretas', 'letras', 'ajustes'] as const;
+export const RECURSOS_SINCRONIZADOS = ['libretas', 'letras', 'ajustes', 'estimulos', 'sesiones'] as const;
 export type RecursoSincronizado = (typeof RECURSOS_SINCRONIZADOS)[number];
 
 export interface RegistroLocal<TDatos> {
@@ -220,6 +200,8 @@ export interface Almacen {
   readonly ajustes: Coleccion<DatosDeAjuste>;
   readonly pistas: Coleccion<DatosDePista>;
   readonly sesiones: Coleccion<DatosDeSesion>;
+  /** Los que escribió el usuario, que se suman al banco del entrenador. */
+  readonly estimulos: Coleccion<DatosDeEstimulo>;
   readonly tomas: Coleccion<DatosDeToma>;
   readonly cambios: ColaDeCambios;
   readonly sincronia: Sincronia;

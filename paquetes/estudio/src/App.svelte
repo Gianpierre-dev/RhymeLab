@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { depositoDelNavegador } from './almacen/rescate';
   import BarraDeDocumento from './componentes/BarraDeDocumento.svelte';
   import BarraDeEstado from './componentes/BarraDeEstado.svelte';
@@ -12,6 +12,11 @@
   import { CopiaLocal } from './copia-local.svelte';
   import { Cuenta } from './cuenta/cuenta.svelte';
   import { Estudio } from './estudio.svelte';
+  import type {
+    PedidoDeLetra,
+    PropsDeDialogoDeLetra,
+    TipoDeDialogo,
+  } from './logica/dialogos-de-letra';
 
   const estudio = new Estudio();
   const cuenta = new Cuenta(depositoDelNavegador());
@@ -75,6 +80,30 @@
     mostrarEditor();
   }
 
+  /** Cada pedido es un objeto nuevo: vuelve a montar el diálogo con la letra de ese momento. */
+  let pedidoDeLetra = $state.raw<PedidoDeLetra | null>(null);
+  let abridorDeLetra: HTMLElement | null = null;
+
+  function pedirDeLetra(tipo: TipoDeDialogo) {
+    const { letraAbierta } = copia;
+    if (letraAbierta === undefined) return;
+    const { activeElement } = document;
+    abridorDeLetra = activeElement instanceof HTMLElement ? activeElement : null;
+    const { id, titulo } = letraAbierta;
+    pedidoDeLetra = { tipo, id, titulo, conSesion: cuenta.tieneSesion };
+  }
+
+  async function cargarDialogoDeLetra({
+    tipo,
+    conSesion,
+  }: PedidoDeLetra): Promise<Component<PropsDeDialogoDeLetra>> {
+    if (!conSesion) return (await import('./componentes/letra/DialogoSinCuenta.svelte')).default;
+    if (tipo === 'historial') {
+      return (await import('./componentes/letra/DialogoDeHistorial.svelte')).default;
+    }
+    return (await import('./componentes/letra/DialogoDeEnlaces.svelte')).default;
+  }
+
   /** Vuelve al botón de la cuenta, o al control desde el que se abrió. */
   let abridorDeLaCuenta: HTMLElement | null = null;
 
@@ -130,6 +159,7 @@
     alAlternarBiblioteca={() => (bibliotecaAbierta = !bibliotecaAbierta)}
     alAlternarEntrenador={alternarEntrenador}
     alAlternarGrabacion={alternarGrabacion}
+    alPedirDeLetra={pedirDeLetra}
   />
   <Controles {estudio} id={idDeControles} abierto={controlesAbiertos} />
   <!-- En pantallas angostas, la lista de letras y el entrenador ocupan el lugar del editor. -->
@@ -140,7 +170,7 @@
     ]}
   >
     {#if bibliotecaAbierta}
-      <PanelDeBiblioteca {copia} id={idDeBiblioteca} alAbrir={mostrarEditor} />
+      <PanelDeBiblioteca {copia} {cuenta} id={idDeBiblioteca} alAbrir={mostrarEditor} />
     {/if}
     <main
       class={['flex min-h-0 min-w-0 flex-1 flex-col', bibliotecaAbierta && 'max-lg:hidden']}
@@ -186,7 +216,7 @@
       {#await cargarEntrenador()}
         {@render avisoDeCarga('Cargando el entrenador')}
       {:then PanelDelEntrenador}
-        <PanelDelEntrenador {copia} />
+        <PanelDelEntrenador {copia} {cuenta} />
       {:catch}
         {@render avisoDeFallo(
           'No se pudo cargar el entrenador. Revisa tu conexión y ábrelo de nuevo.',
@@ -204,6 +234,22 @@
         'No se pudo cargar el reproductor. Revisa tu conexión y ábrelo de nuevo.',
       )}
     {/await}
+  {/if}
+  {#if pedidoDeLetra}
+    {#key pedidoDeLetra}
+      {#await cargarDialogoDeLetra(pedidoDeLetra)}
+        <p class="sr-only" role="status">Abriendo</p>
+      {:then DialogoDeLetra}
+        <DialogoDeLetra
+          {copia}
+          {cuenta}
+          letra={pedidoDeLetra}
+          alCerrar={() => abridorDeLetra?.focus()}
+        />
+      {:catch}
+        {@render avisoDeFallo('No se pudo abrir. Revisa tu conexión y vuelve a intentarlo.')}
+      {/await}
+    {/key}
   {/if}
   {#if cuenta.dialogoAbierto || seAbrioLaCuenta}
     {#await import('./componentes/cuenta/DialogoDeCuenta.svelte')}

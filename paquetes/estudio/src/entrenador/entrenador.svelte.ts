@@ -1,4 +1,5 @@
-import type { DatosDeSesion, Intervalo, ModoDeEntrenamiento } from '../almacen/tipos';
+import type { ModoDeEntrenamiento } from '@rhymelab/contratos';
+import type { DatosDeSesion, Intervalo } from '../almacen/tipos';
 import { anotarCambio } from '../audio/diagnostico';
 import type { CopiaLocal } from '../copia-local.svelte';
 import { reproductor } from '../reproductor.svelte';
@@ -98,8 +99,21 @@ export class Entrenador {
     if (pusoElBeat) reproductor.detener();
   }
 
+  /** Los que escribió el usuario. Si no se pueden leer, se entrena igual con el banco. */
+  async #estimulosPropios(modo: ModoDeEntrenamiento): Promise<string[]> {
+    try {
+      const propios = (await this.#copia.almacen?.estimulos.listar()) ?? [];
+      return propios.filter(({ datos }) => datos.modo === modo).map(({ datos }) => datos.texto);
+    } catch (error) {
+      console.warn('No se pudieron leer los estímulos propios.', error);
+      return [];
+    }
+  }
+
   async #prepararSesion(): Promise<SesionEnCurso | null> {
     const { modo, intervalo } = this;
+    // Se espera después: el audio solo arranca si se pide en el mismo toque.
+    const propios = this.#estimulosPropios(modo);
     const estabaSonando = reproductor.sonando;
     const { programa, soltar } =
       intervalo.unidad === 'compases'
@@ -109,7 +123,7 @@ export class Entrenador {
     const sesion = new SesionDeEntrenamiento({
       modo,
       intervalo,
-      rotacion: this.#rotaciones.de(modo),
+      rotacion: this.#rotaciones.de(modo, await propios),
       programa,
       iniciadaEn: Date.now(),
     });

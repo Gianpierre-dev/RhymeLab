@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODOS_DE_ENTRENAMIENTO } from '../src/almacen/tipos';
+import { MODOS_DE_ENTRENAMIENTO } from '@rhymelab/contratos';
 import { BANCOS } from '../src/entrenador/bancos';
 
 const MINIMO = 100;

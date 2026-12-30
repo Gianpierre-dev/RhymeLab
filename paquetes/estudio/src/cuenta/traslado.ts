@@ -51,6 +51,7 @@ export async function trasladar(
   }
   await copiarTodo(origen.pistas, destino.pistas);
   await copiarTodo(origen.sesiones, destino.sesiones);
+  await copiarTodo(origen.estimulos, destino.estimulos);
   await copiarTodo(origen.tomas, destino.tomas);
   await destino.recordar({
     ...(await origen.leerDispositivo()),

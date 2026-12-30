@@ -20,7 +20,14 @@ import {
   type Fila,
   type FilaDeCambio,
 } from './filas';
-import { fusionarAjustes, fusionarLibretas, sonIguales } from './fusion';
+import {
+  fusionarAjustes,
+  fusionarEstimulos,
+  fusionarLibretas,
+  fusionarSesiones,
+  sonIguales,
+  type TresVersiones,
+} from './fusion';
 import {
   RECURSOS_SINCRONIZADOS,
   type DatosPorRecurso,
@@ -107,13 +114,24 @@ async function liberarCambios(
   }
 }
 
-function fusionar(recurso: RecursoSincronizado, fila: Fila, remoto: unknown): unknown {
-  const versiones = { base: fila.conocido, local: fila.datos, remoto };
+/** Un conflicto entre letras no se fusiona: deja una copia. */
+type RecursoFusionable = Exclude<RecursoSincronizado, 'letras'>;
+
+const FUSIONES: {
+  readonly [R in RecursoFusionable]: (
+    versiones: TresVersiones<DatosPorRecurso[R]>,
+  ) => DatosPorRecurso[R];
+} = {
+  libretas: fusionarLibretas,
+  ajustes: fusionarAjustes,
+  estimulos: fusionarEstimulos,
+  sesiones: fusionarSesiones,
+};
+
+function fusionar(recurso: RecursoFusionable, fila: Fila, remoto: unknown): unknown {
   // Cada recurso solo guarda sus propios datos, ya comprobados al escribirlos.
-  const fusionado =
-    recurso === 'libretas'
-      ? fusionarLibretas(versiones as Parameters<typeof fusionarLibretas>[0])
-      : fusionarAjustes(versiones as Parameters<typeof fusionarAjustes>[0]);
+  const unir = FUSIONES[recurso] as (versiones: TresVersiones<unknown>) => unknown;
+  const fusionado = unir({ base: fila.conocido, local: fila.datos, remoto });
   // Juntas pueden pasar del máximo de palabras: entonces valen las de aquí.
   return VALIDADORES[recurso](fusionado).valido ? fusionado : fila.datos;
 }

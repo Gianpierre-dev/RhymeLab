@@ -18,12 +18,26 @@ function barajar(banco: readonly string[], azar: () => number): string[] {
   return orden;
 }
 
+const comoSeCompara = (estimulo: string) => estimulo.trim().normalize('NFC').toLowerCase();
+
+/** El banco con los estímulos propios al final, sin los que ya estaban. */
+export function unirBanco(base: readonly string[], propios: readonly string[]): string[] {
+  const unidos = new Map<string, string>();
+  for (const estimulo of [...base, ...propios]) {
+    const clave = comoSeCompara(estimulo);
+    if (!unidos.has(clave)) unidos.set(clave, estimulo.trim());
+  }
+  return [...unidos.values()];
+}
+
 /** Orden en que salen los estímulos: ninguno se repite hasta agotar el banco. */
 export class Rotacion {
-  readonly #banco: readonly string[];
+  #banco: readonly string[];
   readonly #azar: () => number;
-  /** Nunca queda vacía después de avanzar, así que su final es siempre el último barajado. */
   readonly #cola: string[] = [];
+  /** Los que ya salieron en esta vuelta del banco. */
+  readonly #mostrados = new Set<string>();
+  #ultimo: string | undefined;
 
   constructor(banco: readonly string[], semilla: number) {
     if (banco.length === 0) throw new RangeError('El banco de estímulos está vacío.');
@@ -40,13 +54,29 @@ export class Rotacion {
   /** Da por mostrados los próximos. */
   avanzar(cantidad: number): void {
     this.ver(cantidad);
-    this.#cola.splice(0, cantidad);
+    for (const estimulo of this.#cola.splice(0, cantidad)) {
+      // Uno que ya había salido abre una vuelta nueva.
+      if (this.#mostrados.has(estimulo)) this.#mostrados.clear();
+      this.#mostrados.add(estimulo);
+      this.#ultimo = estimulo;
+    }
+  }
+
+  /** Lo que falta de esta vuelta pasa a ser lo del banco nuevo que todavía no salió. */
+  cambiarBanco(banco: readonly string[]): void {
+    if (banco.length === 0) throw new RangeError('El banco de estímulos está vacío.');
+    const actuales = new Set(this.#banco);
+    const esElMismo = banco.length === actuales.size && banco.every((uno) => actuales.has(uno));
+    if (esElMismo) return;
+    this.#banco = banco;
+    this.#cola.length = 0;
+    this.#cola.push(...barajar(banco.filter((uno) => !this.#mostrados.has(uno)), this.#azar));
   }
 
   #barajarOtraVez(): void {
     const orden = barajar(this.#banco, this.#azar);
     // El que cerró la vuelta anterior no puede abrir la nueva.
-    if (orden.length > 1 && orden[0] === this.#cola.at(-1)) {
+    if (orden.length > 1 && orden[0] === (this.#cola.at(-1) ?? this.#ultimo)) {
       const otro = 1 + Math.floor(this.#azar() * (orden.length - 1));
       [orden[0], orden[otro]] = [orden[otro], orden[0]];
     }
@@ -65,8 +95,15 @@ export class Rotaciones<C extends string> {
     this.#sembrar = sembrar;
   }
 
-  de(clave: C): Rotacion {
-    const rotacion = this.#creadas.get(clave) ?? new Rotacion(this.#bancos[clave], this.#sembrar());
+  /** `propios` se suman al banco de la clave. No se debe llamar mientras una sesión la usa. */
+  de(clave: C, propios: readonly string[] = []): Rotacion {
+    const banco = unirBanco(this.#bancos[clave], propios);
+    const creada = this.#creadas.get(clave);
+    if (creada !== undefined) {
+      creada.cambiarBanco(banco);
+      return creada;
+    }
+    const rotacion = new Rotacion(banco, this.#sembrar());
     this.#creadas.set(clave, rotacion);
     return rotacion;
   }

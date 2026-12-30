@@ -34,12 +34,12 @@
 {#if cuenta.resumen.detenidos > 0}
   <p class="mt-3 text-sm text-aviso">
     El servidor no admitió {contar(cuenta.resumen.detenidos)}: puede que tu cuenta haya llegado a su
-    máximo de letras o libretas, o que una letra sea demasiado larga. Todo sigue en este navegador.
+    máximo de letras, libretas, sesiones o estímulos, o que una letra sea demasiado larga. Todo sigue en este navegador.
     Borra algo que no uses y sincroniza otra vez.
   </p>
 {/if}
 <p class="mt-4 text-sm text-tenue">
-  Se sincronizan tus libretas, letras y ajustes. Los beats y las tomas se quedan en este navegador.
+  Se sincronizan tus libretas, letras, ajustes, sesiones de entrenamiento y estímulos. Los beats y las tomas se quedan en este navegador.
 </p>
 <p class="mt-2 text-sm text-tenue">
   Si sales, lo de esta cuenta deja de verse aquí, pero se conserva en este navegador, incluido lo que

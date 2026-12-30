@@ -1,6 +1,7 @@
 <script lang="ts">
+  import type { ModoDeEntrenamiento } from '@rhymelab/contratos';
   import { bpmEfectivo } from '@rhymelab/ritmo';
-  import type { Intervalo, ModoDeEntrenamiento } from '../../almacen/tipos';
+  import type { Intervalo } from '../../almacen/tipos';
   import type { Entrenador } from '../../entrenador/entrenador.svelte';
   import { NOMBRES_DE_MODO } from '../../entrenador/modos';
   import { formatear, leerEntero } from '../../logica/entradas-del-reproductor';

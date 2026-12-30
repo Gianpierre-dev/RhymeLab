@@ -11,6 +11,8 @@ export type EstadoDeLaCuenta = EstadoDeCiclo | { readonly fase: 'sinCuenta' };
 export interface ServicioDeSincronizacion {
   /** Vuelve a intentar también lo que el servidor había rechazado. */
   sincronizarYa(): void;
+  /** Guarda, sube y baja todo ahora. Se cumple al terminar y falla si no se pudo. */
+  ponerAlDia(): Promise<void>;
 }
 
 /** Quién usa la app y cómo va su sincronización. La app funciona igual sin cuenta. */
@@ -54,6 +56,11 @@ export class Cuenta {
 
   sincronizarYa(): void {
     this.#servicio?.sincronizarYa();
+  }
+
+  async ponerAlDia(): Promise<void> {
+    if (this.#servicio === null) throw new Error('La sincronización todavía no está lista.');
+    await this.#servicio.ponerAlDia();
   }
 
   /** Vale desde la próxima carga de la página. */

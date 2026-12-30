@@ -5,6 +5,7 @@
  *   pnpm exec bun paquetes/api/herramientas/servidor-local.ts [palabra-rima.csv]
  *
  * `PORT` (3000) es su puerto y `ORIGEN_APP` (http://localhost:5173), desde dónde se abre la app.
+ * `DIRECTORIO_APP` es la carpeta de un build de la app, para probarla en el mismo origen que la API.
  * Con el archivo de `generar:rimas` carga todas las palabras; sin él, unas pocas de ejemplo.
  */
 import { createReadStream } from 'node:fs';
@@ -39,7 +40,7 @@ const app = crearAplicacion({
     secretoSesion: 'solo-para-desarrollo-en-este-equipo',
     origenApp: process.env.ORIGEN_APP ?? 'http://localhost:5173',
     cabeceraIp: '',
-    directorioApp: '',
+    directorioApp: process.env.DIRECTORIO_APP ?? '',
   },
 });
 

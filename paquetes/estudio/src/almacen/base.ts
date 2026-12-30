@@ -18,6 +18,9 @@ export const MIGRACIONES: readonly Migracion[] = [
   (base) => {
     base.createObjectStore('tomas', { keyPath: 'id' }).createIndex('porLetra', 'datos.letraId');
   },
+  (base) => {
+    base.createObjectStore('estimulos', { keyPath: 'id' });
+  },
 ];
 
 const falloDe = (error: DOMException | null, mensaje: string) => error ?? new Error(mensaje);

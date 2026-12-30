@@ -57,19 +57,21 @@ export function iniciarSincronizacion({
     cuenta.resumen = await almacen.sincronia.resumir();
   }
 
+  async function sincronizar(): Promise<void> {
+    try {
+      await conTurno(async () => {
+        await comprobarSesion();
+        await sincronizador.ejecutar();
+      });
+      cuenta.estaAlDia = true;
+      await copia.estrenarSiHaceFalta();
+    } finally {
+      await contar();
+    }
+  }
+
   const programador = new Programador({
-    ejecutar: async () => {
-      try {
-        await conTurno(async () => {
-          await comprobarSesion();
-          await sincronizador.ejecutar();
-        });
-        cuenta.estaAlDia = true;
-        await copia.estrenarSiHaceFalta();
-      } finally {
-        await contar();
-      }
-    },
+    ejecutar: sincronizar,
     clasificar,
     alCambiar: (estado) => (cuenta.estado = estado),
     hayConexion: () => navigator.onLine,
@@ -88,6 +90,17 @@ export function iniciarSincronizacion({
 
   const sincronizarYa = () =>
     void almacen.sincronia.liberar().finally(() => programador.pedir('ahora'));
+  async function ponerAlDia(): Promise<void> {
+    await copia.guardarTodo();
+    try {
+      await sincronizar();
+    } catch (error) {
+      // Que el estado de la cuenta también cuente lo que pasó.
+      programador.pedir('ahora');
+      throw error;
+    }
+  }
+
   sincronizarYa();
-  return { sincronizarYa };
+  return { sincronizarYa, ponerAlDia };
 }

@@ -27,8 +27,15 @@ export interface FilaDeCambio {
   readonly detenido?: MotivoDeEspera;
 }
 
-/** Las letras no lo guardan: sus conflictos se resuelven con una copia, no fusionando. */
-const RECURSOS_QUE_SE_FUSIONAN: ReadonlySet<RecursoLocal> = new Set(['libretas', 'ajustes']);
+/**
+ * Las letras no lo guardan: sus conflictos se resuelven con una copia, no fusionando. Las sesiones
+ * tampoco: entre dos vale la que duró más.
+ */
+const RECURSOS_QUE_SE_FUSIONAN: ReadonlySet<RecursoLocal> = new Set([
+  'libretas',
+  'ajustes',
+  'estimulos',
+]);
 
 export const loConocido = (recurso: RecursoLocal, datos: unknown): Pick<Fila, 'conocido'> =>
   RECURSOS_QUE_SE_FUSIONAN.has(recurso) ? { conocido: datos } : {};

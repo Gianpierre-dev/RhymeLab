@@ -1,46 +1,25 @@
 import {
   esquemaDatosDeAjuste,
+  esquemaDatosDeEstimulo,
   esquemaDatosDeLetra,
   esquemaDatosDeLibreta,
+  MODOS_DE_ENTRENAMIENTO,
+  UNIDADES_DE_CAMBIO,
 } from '@rhymelab/contratos';
 import { crearLoop, crearRejilla, crearReproduccion } from '@rhymelab/ritmo';
 import { rejillaDe, type AjustesDeRitmo } from '../logica/transporte';
-import {
-  MODOS_DE_ENTRENAMIENTO,
-  UNIDADES_DE_CAMBIO,
-  type BeatDeToma,
-  type DatosDePista,
-  type DatosDeSesion,
-  type DatosDeToma,
-  type DatosPorRecurso,
-  type RecursoLocal,
+import { validarCon, type Validador } from '../logica/validar';
+import { sanearSesion } from './sesion-admisible';
+import type {
+  BeatDeToma,
+  DatosDePista,
+  DatosDeSesion,
+  DatosDeToma,
+  DatosPorRecurso,
+  RecursoLocal,
 } from './tipos';
 
-export type Validacion<T> =
-  | { readonly valido: true; readonly datos: T }
-  | { readonly valido: false; readonly motivo: string };
-
-type Validador<T> = (valor: unknown) => Validacion<T>;
-
-/** La parte del estándar Standard Schema que implementan los esquemas de `contratos`. */
-interface EsquemaDeContrato<T> {
-  readonly '~standard': {
-    readonly validate: (valor: unknown) => ResultadoDeEsquema<T> | Promise<ResultadoDeEsquema<T>>;
-  };
-}
-type ResultadoDeEsquema<T> =
-  | { readonly value: T; readonly issues?: undefined }
-  | { readonly issues: readonly { readonly message: string }[] };
-
-/** Valida con un esquema de `contratos`, sin depender de su librería. */
-export function validarCon<T>(esquema: EsquemaDeContrato<T>): Validador<T> {
-  return (valor) => {
-    const resultado = esquema['~standard'].validate(valor);
-    if (resultado instanceof Promise) throw new TypeError('El esquema debe ser síncrono.');
-    if (resultado.issues === undefined) return { valido: true, datos: resultado.value };
-    return { valido: false, motivo: resultado.issues[0]?.message ?? 'Los datos no son válidos.' };
-  };
-}
+export { validarCon, type Validacion } from '../logica/validar';
 
 function conComprobacion<T>(esValido: (valor: unknown) => valor is T, motivo: string): Validador<T> {
   return (valor) => (esValido(valor) ? { valido: true, datos: valor } : { valido: false, motivo });
@@ -81,6 +60,14 @@ function esSesion(valor: unknown): valor is DatosDeSesion {
     estimulos.every((estimulo) => typeof estimulo === 'string')
   );
 }
+
+const comoSesion = conComprobacion(esSesion, 'La sesión guardada no es válida.');
+
+/** También corrige las que se guardaron con tiempos que el servidor no admite. */
+const validarSesion: Validador<DatosDeSesion> = (valor) => {
+  const leida = comoSesion(valor);
+  return leida.valido ? { valido: true, datos: sanearSesion(leida.datos) } : leida;
+};
 
 function esBeatDeToma(valor: unknown): valor is BeatDeToma {
   if (!esObjeto(valor) || !esObjeto(valor.ajustes) || !esObjeto(valor.ajustes.compas)) return false;
@@ -124,6 +111,7 @@ export const VALIDADORES: { readonly [R in RecursoLocal]: Validador<DatosPorRecu
   letras: validarCon(esquemaDatosDeLetra),
   ajustes: validarCon(esquemaDatosDeAjuste),
   pistas: conComprobacion(esPista, 'La pista guardada no es válida.'),
-  sesiones: conComprobacion(esSesion, 'La sesión guardada no es válida.'),
+  sesiones: validarSesion,
+  estimulos: validarCon(esquemaDatosDeEstimulo),
   tomas: conComprobacion(esToma, 'La toma guardada no es válida.'),
 };

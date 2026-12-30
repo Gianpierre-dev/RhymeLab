@@ -22,7 +22,8 @@
 <!-- Cabecera y pie fijos: solo se desplaza el cuerpo. -->
 <Dialog.Root bind:open={abierto}>
   <Dialog.Portal>
-    <Dialog.Overlay class="fixed inset-0 z-40 bg-fondo/80" />
+    <!-- Mismo nivel que el contenido: el de una confirmación también cubre el diálogo que la pide. -->
+    <Dialog.Overlay class="fixed inset-0 z-50 bg-fondo/80" />
     <Dialog.Content
       class="fixed inset-x-3 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 flex-col rounded-md border border-control bg-panel"
       onOpenAutoFocus={(evento) => {

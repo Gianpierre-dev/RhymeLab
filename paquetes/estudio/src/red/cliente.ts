@@ -1,5 +1,5 @@
 import { esquemaError, type CodigoDeError, type DetalleDeError } from '@rhymelab/contratos';
-import { validarCon } from '../almacen/validacion';
+import { validarCon, type EsquemaDeContrato } from '../logica/validar';
 
 /** El servidor no contestó: sin red, caído o demasiado lento. */
 export class FallaDeConexion extends Error {
@@ -23,8 +23,11 @@ export class ErrorDeApi extends Error {
 }
 
 export interface Peticion {
-  readonly metodo?: 'GET' | 'POST';
+  readonly metodo?: 'GET' | 'POST' | 'DELETE';
   readonly cuerpo?: unknown;
+  readonly cabeceras?: Readonly<Record<string, string>>;
+  /** No envía la cookie de la sesión, aunque la haya. */
+  readonly sinSesion?: boolean;
   readonly senal?: AbortSignal | undefined;
   readonly buscar?: typeof fetch;
 }
@@ -55,10 +58,10 @@ function leerJson(texto: string): unknown {
   }
 }
 
-/** Petición a la API, en el mismo origen: la sesión viaja en su cookie. */
+/** Petición a la API, en el mismo origen: la sesión viaja en su cookie, salvo que se pida sin ella. */
 export async function pedir(
   ruta: string,
-  { metodo = 'GET', cuerpo, senal, buscar = fetch }: Peticion = {},
+  { metodo = 'GET', cuerpo, cabeceras, sinSesion = false, senal, buscar = fetch }: Peticion = {},
 ): Promise<unknown> {
   const limite = AbortSignal.timeout(TIEMPO_MAXIMO);
   let respuesta: Response;
@@ -66,13 +69,11 @@ export async function pedir(
   try {
     respuesta = await buscar(ruta, {
       method: metodo,
-      credentials: 'same-origin',
+      credentials: sinSesion ? 'omit' : 'same-origin',
       cache: 'no-store',
       signal: senal === undefined ? limite : AbortSignal.any([senal, limite]),
-      ...(cuerpo !== undefined && {
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(cuerpo),
-      }),
+      headers: { ...cabeceras, ...(cuerpo !== undefined && { 'content-type': 'application/json' }) },
+      ...(cuerpo !== undefined && { body: JSON.stringify(cuerpo) }),
     });
     texto = await respuesta.text();
   } catch (error) {
@@ -85,4 +86,15 @@ export async function pedir(
   if (texto === '') return null;
   if (contenido === undefined) throw errorDe(respuesta, contenido);
   return contenido;
+}
+
+/** Como `pedir`, pero comprueba que la respuesta tenga la forma que dice su contrato. */
+export async function pedirDatos<T>(
+  esquema: EsquemaDeContrato<T>,
+  ruta: string,
+  peticion?: Peticion,
+): Promise<T> {
+  const leida = validarCon(esquema)(await pedir(ruta, peticion));
+  if (leida.valido) return leida.datos;
+  throw new ErrorDeApi(502, 'error_interno', 'El servidor respondió algo inesperado.');
 }
