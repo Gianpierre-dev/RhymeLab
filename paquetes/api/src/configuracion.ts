@@ -35,7 +35,11 @@ const esquemaDeEntorno = v.pipe(
       v.minLength(32, 'debe tener al menos 32 caracteres'),
     ),
     ORIGEN_APP: origen,
-    CABECERA_IP: v.optional(v.string(), ''),
+    CABECERA_IP: v.optional(
+      v.pipe(v.string(), v.regex(/^[\w-]*$/, 'debe ser el nombre de una cabecera')),
+      '',
+    ),
+    SIN_PROXY: v.optional(v.picklist(['si', 'no'], 'debe ser «si» o «no»'), 'no'),
     DIRECTORIO_APP: v.optional(v.string(), ''),
   }),
   v.forward(
@@ -52,6 +56,14 @@ const esquemaDeEntorno = v.pipe(
     ),
     ['ORIGEN_APP'],
   ),
+  // Detrás de un proxy sin esta cabecera, todos los usuarios compartirían el límite de intentos.
+  v.forward(
+    v.check(
+      (e) => e.ENTORNO !== 'produccion' || e.CABECERA_IP !== '' || e.SIN_PROXY === 'si',
+      'indica la cabecera donde tu proxy escribe la IP del cliente, o SIN_PROXY=si si no hay proxy',
+    ),
+    ['CABECERA_IP'],
+  ),
 );
 
 /** Lo que necesita la aplicación, sin los datos del proceso que la aloja. */
@@ -61,7 +73,8 @@ export interface ConfiguracionDeApp {
   readonly origenApp: string;
   /**
    * Cabecera donde el proxy de confianza escribe la IP del cliente. Vacía si no
-   * hay proxy: entonces se usa la IP de la conexión y la cabecera se ignora.
+   * hay proxy: entonces se usa la IP de la conexión. Si trae una lista, vale la
+   * última, que es la que agrega el proxy; las anteriores las puede inventar el cliente.
    */
   readonly cabeceraIp: string;
   /** Carpeta con la app compilada; vacía si no se sirve desde aquí. */

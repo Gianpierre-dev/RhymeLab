@@ -14,6 +14,7 @@ const PRODUCCION = {
   ENTORNO: 'produccion',
   SECRETO_SESION: 'x'.repeat(48),
   ORIGEN_APP: 'https://rhymelab.test',
+  CABECERA_IP: 'x-real-ip',
 };
 
 describe('configuración', () => {
@@ -41,11 +42,19 @@ describe('configuración', () => {
     ['el secreto de desarrollo', { SECRETO_SESION: DESARROLLO.SECRETO_SESION }, /SECRETO_SESION/],
     ['un origen sin https', { ORIGEN_APP: 'http://rhymelab.test' }, /ORIGEN_APP/],
     ['un origen con ruta', { ORIGEN_APP: 'https://rhymelab.test/app' }, /ORIGEN_APP/],
+    ['no saber si hay un proxy', { CABECERA_IP: '' }, /CABECERA_IP: .*SIN_PROXY=si/],
+    ['una cabecera imposible', { CABECERA_IP: 'x real ip' }, /CABECERA_IP/],
     ['un secreto corto', { SECRETO_SESION: 'corto-y-visible' }, /SECRETO_SESION/],
   ])('en producción rechaza %s, sin mostrar el secreto', (_nombre, cambio, mensaje) => {
     const leer = () => leerConfiguracion({ ...PRODUCCION, ...cambio });
     expect(leer).toThrow(mensaje);
     expect(leer).not.toThrow(/corto-y-visible|solo-desarrollo-no-usar/);
+  });
+
+  it('en producción acepta no tener proxy si se declara', () => {
+    const sinProxy = { ...PRODUCCION, CABECERA_IP: undefined, SIN_PROXY: 'si' };
+    expect(leerConfiguracion(sinProxy).cabeceraIp).toBe('');
+    expect(() => leerConfiguracion({ ...sinProxy, SIN_PROXY: 'no' })).toThrow(/CABECERA_IP/);
   });
 });
 

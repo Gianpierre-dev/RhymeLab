@@ -1,7 +1,7 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { BaseDeDatos } from './conexion';
-import { secuenciaCambios } from './esquema';
+import { letra, secuenciaCambios } from './esquema';
 
 /** Tabla cuyas filas pertenecen a un usuario. */
 export type TablaDeUsuario = PgTable & { readonly usuarioId: PgColumn };
@@ -87,17 +87,55 @@ export class AccesoDeUsuario {
     await this.#bd.delete(tabla).where(this.#propias(tabla, donde));
   }
 
+  contar(tabla: TablaDeUsuario, donde?: SQL): Promise<number> {
+    return this.#bd.$count(tabla, this.#propias(tabla, donde));
+  }
+
   /**
-   * Siguiente número de la secuencia de cambios. Bloquea la secuencia hasta el
-   * final de la transacción: las escrituras de un usuario ocurren de a una.
+   * Marca como eliminadas las letras vigentes de una libreta. Cada una recibe una
+   * versión y un número de cambio propios, para que llegue a los otros dispositivos.
    */
-  async reservarCambio(): Promise<number> {
+  async eliminarLetrasDe(libretaId: string, ahora: Date): Promise<void> {
+    const vigentes = this.#propias(
+      letra,
+      sql`${letra.libretaId} = ${libretaId} and ${letra.eliminadoEn} is null`,
+    );
+    const cantidad = await this.#bd.$count(letra, vigentes);
+    if (cantidad === 0) return;
+    const anterior = (await this.reservarCambio(cantidad)) - cantidad;
+
+    const numeradas = this.#bd
+      .select({
+        id: letra.id,
+        lugar: sql<number>`row_number() over (order by ${letra.cambio})`.as('lugar'),
+      })
+      .from(letra)
+      .where(vigentes)
+      .as('numeradas');
+    await this.#bd
+      .update(letra)
+      .set({
+        version: sql`${letra.version} + 1`,
+        cambio: sql`${anterior}::bigint + ${numeradas.lugar}`,
+        actualizadoEn: ahora,
+        eliminadoEn: ahora,
+      })
+      .from(numeradas)
+      .where(this.#propias(letra, eq(letra.id, numeradas.id)));
+  }
+
+  /**
+   * Reserva números de la secuencia de cambios y devuelve el último. Bloquea la
+   * secuencia hasta el final de la transacción: las escrituras de un usuario
+   * ocurren de a una.
+   */
+  async reservarCambio(cantidad = 1): Promise<number> {
     const [fila] = await this.#bd
       .insert(secuenciaCambios)
-      .values({ usuarioId: this.#usuarioId, ultimo: 1 })
+      .values({ usuarioId: this.#usuarioId, ultimo: cantidad })
       .onConflictDoUpdate({
         target: secuenciaCambios.usuarioId,
-        set: { ultimo: sql`${secuenciaCambios.ultimo} + 1` },
+        set: { ultimo: sql`${secuenciaCambios.ultimo} + excluded.ultimo` },
       })
       .returning();
     if (fila === undefined) throw new Error('No se pudo reservar el número de cambio');

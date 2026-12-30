@@ -19,7 +19,7 @@ const esquemaAcento = v.pipe(
     inicio: esquemaEntero,
     fin: esquemaEntero,
     /** Índice de la sílaba tónica, o `null` si la palabra no tiene. */
-    tonica: v.nullable(v.pipe(esquemaEntero, v.maxValue(LIMITES.silabasPorPalabra))),
+    tonica: v.nullable(v.pipe(esquemaEntero, v.maxValue(LIMITES.silabaTonica))),
   }),
   v.check((acento) => noEstaVacio(acento), MENSAJE_RANGO_VACIO),
 );

@@ -21,7 +21,10 @@ import { almacenDeLetras } from './letras';
 import { almacenDeLibretas } from './libretas';
 import { Sincronizador } from './sincronizador';
 
-/** Cabe la letra o la libreta más grande que admiten los contratos. */
+/**
+ * Cabe un registro con todo al máximo de `LIMITES`, aun con cada carácter escapado
+ * en JSON (unos 1,3 MB). Un envío con varios registros grandes se reparte en más.
+ */
 const TAMANO_MAXIMO = 2 * 1024 * 1024;
 
 /** Un recurso visto desde las rutas, sin el tipo de sus datos. */

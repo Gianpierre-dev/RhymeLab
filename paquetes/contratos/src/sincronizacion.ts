@@ -11,7 +11,22 @@ import { esquemaDatosDeLibreta } from './libreta';
 export const RECURSOS = ['libretas', 'letras', 'ajustes'] as const;
 export type Recurso = (typeof RECURSOS)[number];
 
+export const MOTIVOS_DE_RECHAZO = [
+  /** La libreta de la letra no existe o está eliminada. */
+  'libreta_inexistente',
+  /** Ese `idCambio` ya se usó con otro contenido. */
+  'cambio_reutilizado',
+  /** El usuario llegó a uno de los máximos de `CUOTAS`. */
+  'cuota_excedida',
+] as const;
+export type MotivoDeRechazo = (typeof MOTIVOS_DE_RECHAZO)[number];
+
 type EsquemaDeId = v.GenericSchema<string, string>;
+
+/** `id` es opcional solo para el tipo genérico: los esquemas de abajo siempre lo exigen. */
+function sinRegistrosRepetidos(cambios: readonly { readonly id?: string }[]): boolean {
+  return new Set(cambios.map(({ id }) => id)).size === cambios.length;
+}
 
 function crearEsquemas<TDatos extends v.GenericSchema>(datos: TDatos, id: EsquemaDeId) {
   const identidad = {
@@ -32,20 +47,30 @@ function crearEsquemas<TDatos extends v.GenericSchema>(datos: TDatos, id: Esquem
     v.object({ ...marcas, eliminado: v.literal(true) }),
   ]);
 
+  const informado = v.union([
+    registro,
+    v.object({ ...marcas, eliminado: v.literal(false), datosOmitidos: v.literal(true) }),
+  ]);
+
   const origen = { idCambio: esquemaIdentificador, id };
   const resultado = v.variant('estado', [
     /** Guardado. `version` es la que el cliente debe enviar en su próximo cambio. */
     v.object({ ...origen, estado: v.literal('aplicado'), version: esquemaEntero }),
     /** Solo letras: el cambio se guardó en `copia`; `actual` es lo que ya había. */
-    v.object({ ...origen, estado: v.literal('copia_en_conflicto'), copia: registro, actual: registro }),
+    v.object({
+      ...origen,
+      estado: v.literal('copia_en_conflicto'),
+      copia: informado,
+      actual: informado,
+    }),
     /** No se guardó: el cliente combina con `actual` y envía un cambio nuevo. */
-    v.object({ ...origen, estado: v.literal('conflicto'), actual: registro }),
+    v.object({ ...origen, estado: v.literal('conflicto'), actual: informado }),
     /** El usuario no tiene ese registro. */
     v.object({ ...origen, estado: v.literal('inexistente') }),
     v.object({
       ...origen,
       estado: v.literal('rechazado'),
-      motivo: v.picklist(['libreta_inexistente', 'cambio_reutilizado']),
+      motivo: v.picklist(MOTIVOS_DE_RECHAZO),
     }),
   ]);
 
@@ -59,6 +84,10 @@ function crearEsquemas<TDatos extends v.GenericSchema>(datos: TDatos, id: Esquem
         v.maxLength(
           LIMITES.cambiosPorEnvio,
           `Envía hasta ${LIMITES.cambiosPorEnvio} cambios por vez.`,
+        ),
+        v.check(
+          (cambios) => sinRegistrosRepetidos(cambios),
+          'Envía un solo cambio por registro en cada envío.',
         ),
       ),
     }),
@@ -121,16 +150,22 @@ interface MarcasDeRegistro {
 export type RegistroSincronizado<TDatos> = MarcasDeRegistro &
   ({ readonly eliminado: false; readonly datos: TDatos } | { readonly eliminado: true });
 
-export type MotivoDeRechazo = 'libreta_inexistente' | 'cambio_reutilizado';
+/**
+ * Un registro en la respuesta a un envío. Si la respuesta ya pesa demasiado llega
+ * sin sus datos, y el cliente los pide por su identificador o en la próxima traída.
+ */
+export type RegistroInformado<TDatos> =
+  | RegistroSincronizado<TDatos>
+  | (MarcasDeRegistro & { readonly eliminado: false; readonly datosOmitidos: true });
 
 export type ResultadoDeCambio<TDatos> = { readonly idCambio: string; readonly id: string } & (
   | { readonly estado: 'aplicado'; readonly version: number }
   | {
       readonly estado: 'copia_en_conflicto';
-      readonly copia: RegistroSincronizado<TDatos>;
-      readonly actual: RegistroSincronizado<TDatos>;
+      readonly copia: RegistroInformado<TDatos>;
+      readonly actual: RegistroInformado<TDatos>;
     }
-  | { readonly estado: 'conflicto'; readonly actual: RegistroSincronizado<TDatos> }
+  | { readonly estado: 'conflicto'; readonly actual: RegistroInformado<TDatos> }
   | { readonly estado: 'inexistente' }
   | { readonly estado: 'rechazado'; readonly motivo: MotivoDeRechazo }
 );

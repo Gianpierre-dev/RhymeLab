@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import type { BaseDeDatos } from '../bd/conexion';
@@ -5,6 +6,29 @@ import { cuenta, sesion, usuario, verificacion } from '../bd/esquema';
 import type { ConfiguracionDeApp } from '../configuracion';
 
 const DIA = 60 * 60 * 24;
+
+const operacion = new AsyncLocalStorage<{ causa?: Error }>();
+
+function anotarCausa(_nivel: string, _mensaje: string, ...detalles: unknown[]): void {
+  const enCurso = operacion.getStore();
+  const causa = detalles.find((detalle) => detalle instanceof Error);
+  if (enCurso !== undefined && causa !== undefined) enCurso.causa = causa;
+}
+
+/**
+ * Al fallar la creación de un usuario, Better Auth lanza un error genérico y solo
+ * entrega la causa a su registro. Esto la recupera, para distinguir un email
+ * duplicado de una base de datos caída.
+ */
+export async function conCausa<T>(tarea: () => Promise<T>): Promise<T> {
+  const enCurso: { causa?: Error } = {};
+  try {
+    return await operacion.run(enCurso, tarea);
+  } catch (error) {
+    if (error instanceof Error) error.cause ??= enCurso.causa;
+    throw error;
+  }
+}
 
 /**
  * Better Auth guarda usuarios, contraseñas y sesiones. Sus rutas no se publican:
@@ -20,8 +44,8 @@ export function crearAutenticacion(
     secret: secretoSesion,
     trustedOrigins: [origenApp],
     telemetry: { enabled: false },
-    // Sus avisos incluyen emails; los fallos reales llegan como excepción.
-    logger: { disabled: true },
+    // Sus avisos incluyen emails: no se escriben, solo se guarda la causa de los fallos.
+    logger: { level: 'error', log: anotarCausa },
     database: drizzleAdapter(bd, {
       provider: 'pg',
       schema: { usuario, sesion, cuenta, verificacion },

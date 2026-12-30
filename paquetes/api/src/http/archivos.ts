@@ -9,6 +9,8 @@ import type { EntornoDeApp } from './entorno';
 const CON_HASH = '/assets/';
 const INMUTABLE = 'public, max-age=31536000, immutable';
 const TIENE_EXTENSION = /\.[^/]+$/;
+/** Hono entrega la ruta ya decodificada, salvo que otra parte no se pueda decodificar. */
+const CARACTER_NULO = /\0|%00/;
 const NO_ES_ARCHIVO: ReadonlySet<string> = new Set(['ENOENT', 'EISDIR', 'ENOTDIR', 'EINVAL']);
 
 async function leerArchivo(ruta: string) {
@@ -39,6 +41,8 @@ export function crearRutasDeArchivos(directorio: string) {
   });
 
   const rutas = new Hono<EntornoDeApp>();
+  // Ningún archivo ni ruta de la app lleva un carácter nulo, y el sistema de archivos falla con él.
+  rutas.use(async (c, next) => (CARACTER_NULO.test(c.req.path) ? c.notFound() : next()));
   rutas.get(`${CON_HASH}*`, conHash, (c) => c.notFound());
   rutas.use(etag());
   rutas.get(

@@ -1,0 +1,1 @@
+ALTER TABLE "cambio_aplicado" ADD COLUMN "huella" text;

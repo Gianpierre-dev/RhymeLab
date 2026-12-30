@@ -1,19 +1,32 @@
 import type {
   Cambio,
+  MotivoDeRechazo,
   Recurso,
+  RegistroInformado,
   RegistroSincronizado,
   RespuestaDeTraida,
   ResultadoDeCambio,
 } from '@rhymelab/contratos';
-import { asc, eq, gt, lt } from 'drizzle-orm';
+import { asc, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { AccesoDeUsuario, Fila } from '../bd/acceso-de-usuario';
 import { cambioAplicado } from '../bd/esquema';
 import type { Almacen, MarcasDeGuardado, TablaSincronizada } from './almacen';
+import { huellaDe } from './huella';
+import { Presupuesto } from './presupuesto';
 
 /** Pasado este plazo, un cambio reenviado se trata como uno nuevo. */
 const MEMORIA_DE_CAMBIOS = 90 * 24 * 60 * 60_000;
 
+/** Registros que se leen por vez: acota lo que se carga de más al recortar una página. */
+const REGISTROS_POR_TANDA = 10;
+
 type Decision = 'guardar' | 'inexistente' | 'ya_eliminado' | 'conflicto';
+
+interface MarcasDeRegistro {
+  readonly id: string;
+  readonly version: number;
+  readonly actualizadoEn: Date;
+}
 
 /** Compara lo que el cliente conocía con lo que hay en el servidor. */
 function decidir(
@@ -25,6 +38,10 @@ function decidir(
   }
   if (eliminado && previa.eliminadoEn !== null) return 'ya_eliminado';
   return previa.version === versionConocida ? 'guardar' : 'conflicto';
+}
+
+function presentarMarcas({ id, version, actualizadoEn }: MarcasDeRegistro) {
+  return { id, version, actualizadoEn: actualizadoEn.toISOString() };
 }
 
 /** Envío y traída de cambios de un recurso, igual para todos. */
@@ -40,42 +57,59 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     acceso: AccesoDeUsuario,
     cambios: readonly Cambio<TDatos>[],
   ): Promise<ResultadoDeCambio<TDatos>[]> {
+    const presupuesto = new Presupuesto();
     const resultados: ResultadoDeCambio<TDatos>[] = [];
     for (const cambio of cambios) {
-      resultados.push(await acceso.transaccion((tx) => this.aplicar(tx, cambio)));
+      resultados.push(await acceso.transaccion((tx) => this.aplicar(tx, cambio, presupuesto)));
     }
     return resultados;
   }
 
+  /** La página se corta por cantidad o por peso, pero siempre avanza al menos un registro. */
   traer(acceso: AccesoDeUsuario, desde: number, limite: number): Promise<RespuestaDeTraida<TDatos>> {
     const { tabla } = this.almacen;
     return acceso.lecturaCoherente(async (lectura) => {
-      const filas = await lectura.buscar(tabla, {
-        donde: gt(tabla.cambio, desde),
-        orden: asc(tabla.cambio),
-        limite: limite + 1,
-      });
-      const pagina = filas.slice(0, limite);
-      return {
-        registros: await this.presentar(lectura, pagina),
-        cursor: pagina.at(-1)?.cambio ?? desde,
-        hayMas: filas.length > limite,
-      };
+      const presupuesto = new Presupuesto();
+      const registros: RegistroSincronizado<TDatos>[] = [];
+      let cursor = desde;
+
+      while (registros.length < limite) {
+        const pedidos = Math.min(REGISTROS_POR_TANDA, limite - registros.length);
+        const filas = await lectura.buscar(tabla, {
+          donde: gt(tabla.cambio, cursor),
+          orden: asc(tabla.cambio),
+          limite: pedidos + 1,
+        });
+        const tanda = filas.slice(0, pedidos);
+        const presentados = await this.presentar(lectura, tanda);
+        for (const [i, registro] of presentados.entries()) {
+          const cabe = presupuesto.gastar(registro);
+          if (!cabe && registros.length > 0) return { registros, cursor, hayMas: true };
+          registros.push(registro);
+          cursor = tanda[i]?.cambio ?? cursor;
+        }
+        if (filas.length <= pedidos) return { registros, cursor, hayMas: false };
+      }
+      return { registros, cursor, hayMas: true };
     });
   }
 
   leer(acceso: AccesoDeUsuario, id: string): Promise<RegistroSincronizado<TDatos> | undefined> {
-    return acceso.lecturaCoherente((lectura) => this.leerRegistro(lectura, id));
+    return acceso.lecturaCoherente(async (lectura) => {
+      const fila = await this.buscarFila(lectura, id);
+      return fila === undefined ? undefined : this.presentarUno(lectura, fila);
+    });
   }
 
   private async aplicar(
     tx: AccesoDeUsuario,
     cambio: Cambio<TDatos>,
+    presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
     const { idCambio, id } = cambio;
     // Va primero: desde aquí ninguna otra escritura del usuario se intercala.
     const numero = await tx.reservarCambio();
-    const repetido = await this.repetir(tx, cambio);
+    const repetido = await this.repetir(tx, cambio, presupuesto);
     if (repetido !== undefined) return repetido;
 
     const previa = await this.buscarFila(tx, id);
@@ -87,21 +121,28 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
       case 'guardar':
         return this.guardar(tx, cambio, numero, previa);
       case 'conflicto':
-        return this.resolverConflicto(tx, cambio, numero);
+        return this.resolverConflicto(tx, cambio, numero, presupuesto);
     }
   }
 
   /** Respuesta de un cambio que ya se había guardado, si lo hay. */
   private async repetir(
     tx: AccesoDeUsuario,
-    { idCambio, id }: Cambio<TDatos>,
+    cambio: Cambio<TDatos>,
+    presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos> | undefined> {
+    const { idCambio, id } = cambio;
     const [aplicado] = await tx.buscar(cambioAplicado, { donde: eq(cambioAplicado.id, idCambio) });
     if (aplicado === undefined) return undefined;
-    if (aplicado.recurso !== this.recurso || aplicado.registroId !== id) {
-      return { idCambio, id, estado: 'rechazado', motivo: 'cambio_reutilizado' };
+
+    const esElMismo =
+      aplicado.recurso === this.recurso &&
+      aplicado.registroId === id &&
+      (aplicado.huella === null || aplicado.huella === huellaDe(cambio));
+    if (!esElMismo) return { idCambio, id, estado: 'rechazado', motivo: 'cambio_reutilizado' };
+    if (aplicado.copiaId !== null) {
+      return this.informarCopia(tx, cambio, aplicado.copiaId, presupuesto);
     }
-    if (aplicado.copiaId !== null) return this.informarCopia(tx, idCambio, id, aplicado.copiaId);
     return { idCambio, id, estado: 'aplicado', version: aplicado.version };
   }
 
@@ -117,8 +158,8 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     if (cambio.eliminado) {
       await this.eliminar(tx, id, marcas);
     } else {
-      const motivo = await this.almacen.revisar?.(tx, cambio.datos);
-      if (motivo) return { idCambio, id, estado: 'rechazado', motivo };
+      const motivo = await this.motivoDeRechazo(tx, cambio.datos, previa);
+      if (motivo !== null) return { idCambio, id, estado: 'rechazado', motivo };
       await this.almacen.guardar(tx, id, cambio.datos, marcas, previa);
     }
     await this.recordar(tx, cambio, marcas, null);
@@ -129,20 +170,40 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     tx: AccesoDeUsuario,
     cambio: Cambio<TDatos>,
     numero: number,
+    presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
     const { idCambio, id } = cambio;
     if (cambio.eliminado || !this.almacen.copiaLosConflictos) {
-      return { idCambio, id, estado: 'conflicto', actual: await this.exigirRegistro(tx, id) };
+      const actual = await this.informar(tx, id, presupuesto);
+      return { idCambio, id, estado: 'conflicto', actual };
     }
 
-    const motivo = await this.almacen.revisar?.(tx, cambio.datos);
-    if (motivo) return { idCambio, id, estado: 'rechazado', motivo };
+    const motivo = await this.motivoDeRechazo(tx, cambio.datos, undefined);
+    if (motivo !== null) return { idCambio, id, estado: 'rechazado', motivo };
 
     const copiaId = crypto.randomUUID();
     const marcas = { version: 1, cambio: numero, ahora: this.reloj(), copiaDe: id };
     await this.almacen.guardar(tx, copiaId, cambio.datos, marcas, undefined);
     await this.recordar(tx, cambio, marcas, copiaId);
-    return this.informarCopia(tx, idCambio, id, copiaId);
+    return this.informarCopia(tx, cambio, copiaId, presupuesto);
+  }
+
+  /** `previa` es la fila que se va a reemplazar; sin ella, el registro es nuevo. */
+  private async motivoDeRechazo(
+    tx: AccesoDeUsuario,
+    datos: TDatos,
+    previa: Fila<T> | undefined,
+  ): Promise<MotivoDeRechazo | null> {
+    const motivo = (await this.almacen.revisar?.(tx, datos)) ?? null;
+    if (motivo !== null) return motivo;
+
+    const { cuota, tabla } = this.almacen;
+    const yaCuenta = previa !== undefined && previa.eliminadoEn === null;
+    if (cuota === undefined || yaCuenta) return null;
+    const vigentes = await tx.contar(tabla, isNull(tabla.eliminadoEn));
+    if (vigentes >= cuota.vigentes) return 'cuota_excedida';
+    if (previa !== undefined) return null;
+    return (await tx.contar(tabla)) >= cuota.conEliminados ? 'cuota_excedida' : null;
   }
 
   private async eliminar(tx: AccesoDeUsuario, id: string, marcas: MarcasDeGuardado): Promise<void> {
@@ -153,30 +214,55 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
       { version, cambio, actualizadoEn: ahora, eliminadoEn: ahora },
       eq(tabla.id, id),
     );
+    await this.almacen.alEliminar?.(tx, id, ahora);
   }
 
   private async recordar(
     tx: AccesoDeUsuario,
-    { idCambio, id }: Cambio<TDatos>,
+    cambio: Cambio<TDatos>,
     { version, ahora }: MarcasDeGuardado,
     copiaId: string | null,
   ): Promise<void> {
     const limite = new Date(ahora.getTime() - MEMORIA_DE_CAMBIOS);
     await tx.eliminar(cambioAplicado, lt(cambioAplicado.creadoEn, limite));
     await tx.insertar(cambioAplicado, [
-      { id: idCambio, recurso: this.recurso, registroId: id, version, copiaId, creadoEn: ahora },
+      {
+        id: cambio.idCambio,
+        recurso: this.recurso,
+        registroId: cambio.id,
+        version,
+        copiaId,
+        huella: huellaDe(cambio),
+        creadoEn: ahora,
+      },
     ]);
   }
 
   private async informarCopia(
     tx: AccesoDeUsuario,
-    idCambio: string,
-    id: string,
+    { idCambio, id }: Cambio<TDatos>,
     copiaId: string,
+    presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
-    const copia = await this.exigirRegistro(tx, copiaId);
-    const actual = await this.exigirRegistro(tx, id);
+    const copia = await this.informar(tx, copiaId, presupuesto);
+    const actual = await this.informar(tx, id, presupuesto);
     return { idCambio, id, estado: 'copia_en_conflicto', copia, actual };
+  }
+
+  /** El registro completo, o solo su versión si la respuesta ya pesa demasiado. */
+  private async informar(
+    acceso: AccesoDeUsuario,
+    id: string,
+    presupuesto: Presupuesto,
+  ): Promise<RegistroInformado<TDatos>> {
+    const fila = await this.buscarFila(acceso, id);
+    if (fila === undefined) throw new Error(`Falta un registro de ${this.recurso}`);
+    if (presupuesto.agotado && fila.eliminadoEn === null) {
+      return { ...presentarMarcas(fila), eliminado: false, datosOmitidos: true };
+    }
+    const registro = await this.presentarUno(acceso, fila);
+    presupuesto.gastar(registro);
+    return registro;
   }
 
   private async buscarFila(acceso: AccesoDeUsuario, id: string): Promise<Fila<T> | undefined> {
@@ -185,21 +271,11 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     return fila;
   }
 
-  private async leerRegistro(
+  private async presentarUno(
     acceso: AccesoDeUsuario,
-    id: string,
-  ): Promise<RegistroSincronizado<TDatos> | undefined> {
-    const fila = await this.buscarFila(acceso, id);
-    if (fila === undefined) return undefined;
-    const [registro] = await this.presentar(acceso, [fila]);
-    return registro;
-  }
-
-  private async exigirRegistro(
-    acceso: AccesoDeUsuario,
-    id: string,
+    fila: Fila<T>,
   ): Promise<RegistroSincronizado<TDatos>> {
-    const registro = await this.leerRegistro(acceso, id);
+    const [registro] = await this.presentar(acceso, [fila]);
     if (registro === undefined) throw new Error(`Falta un registro de ${this.recurso}`);
     return registro;
   }
@@ -213,9 +289,9 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     const datos = vigentes.length === 0 ? [] : await this.almacen.leerDatos(acceso, vigentes);
     const datosPorId = new Map(vigentes.map(({ id }, i) => [id, datos[i]]));
 
-    return filas.map(({ id, version, actualizadoEn }) => {
-      const marcas = { id, version, actualizadoEn: actualizadoEn.toISOString() };
-      const suyos = datosPorId.get(id);
+    return filas.map((fila) => {
+      const marcas = presentarMarcas(fila);
+      const suyos = datosPorId.get(fila.id);
       return suyos === undefined
         ? { ...marcas, eliminado: true }
         : { ...marcas, eliminado: false, datos: suyos };

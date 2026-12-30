@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
@@ -8,9 +8,13 @@ import { crearEntorno, type Entorno } from './ayudas';
 const INDICE = '<!doctype html><title>RhymeLab</title>';
 const GUION = 'console.log("hola")';
 
+/** El módulo WebAssembly más pequeño: solo la firma y la versión. */
+const MODULO = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+
+let raiz: string;
 let entorno: Entorno;
 beforeAll(async () => {
-  const raiz = await mkdtemp(join(tmpdir(), 'rhymelab-archivos-'));
+  raiz =await mkdtemp(join(tmpdir(), 'rhymelab-archivos-'));
   const app = join(raiz, 'app');
   await mkdir(join(app, 'assets'), { recursive: true });
   await writeFile(join(raiz, 'secreto.txt'), 'fuera de la app');
@@ -18,9 +22,15 @@ beforeAll(async () => {
   await writeFile(join(app, 'icon.svg'), '<svg/>');
   await writeFile(join(app, 'assets', 'index-a1b2c3.js'), GUION);
   await writeFile(join(app, 'assets', 'index-a1b2c3.js.br'), brotliCompressSync(GUION));
+  await writeFile(join(app, 'assets', 'motor-d4e5f6.wasm'), MODULO);
+  await writeFile(join(app, 'assets', 'motor-d4e5f6.mjs'), GUION);
+  await writeFile(join(app, 'motor.wasm'), MODULO);
   entorno = await crearEntorno({ directorioApp: app });
 });
-afterAll(() => entorno.cerrar());
+afterAll(async () => {
+  await entorno.cerrar();
+  await rm(raiz, { recursive: true });
+});
 
 describe('archivos de la app', () => {
   it('sirve los archivos con hash en Brotli y con caché inmutable', async () => {
@@ -52,6 +62,33 @@ describe('archivos de la app', () => {
     const etag = respuesta.headers.get('etag') ?? '';
     const otra = await entorno.pedir(ruta, { cabeceras: { 'if-none-match': etag } });
     expect(otra.status).toBe(304);
+  });
+
+  it.each(['/assets/motor-d4e5f6.wasm', '/motor.wasm'])('%s se puede compilar', async (ruta) => {
+    const respuesta = await entorno.pedir(ruta);
+    expect(respuesta.status).toBe(200);
+    // `WebAssembly.compileStreaming` exige este tipo exacto, sin parámetros.
+    expect(respuesta.headers.get('content-type')).toBe('application/wasm');
+    expect(new Uint8Array(await respuesta.arrayBuffer())).toEqual(MODULO);
+  });
+
+  it('sirve los módulos .mjs como JavaScript', async () => {
+    const respuesta = await entorno.pedir('/assets/motor-d4e5f6.mjs');
+    expect(respuesta.headers.get('content-type')).toMatch(/^text\/javascript/);
+    expect(await respuesta.text()).toBe(GUION);
+  });
+
+  it('las cabeceras de seguridad no bloquean WebAssembly', async () => {
+    const { headers } = await entorno.pedir('/');
+    expect(headers.get('x-content-type-options')).toBe('nosniff');
+    const politica = headers.get('content-security-policy');
+    if (politica !== null) expect(politica).toContain("'wasm-unsafe-eval'");
+  });
+
+  it('una ruta con un carácter nulo no existe', async () => {
+    for (const ruta of ['/%00', '/letras/%00', '/a%00.js', '/assets/%00', '/assets/a%00.js']) {
+      expect((await entorno.pedir(ruta)).status, ruta).toBe(404);
+    }
   });
 
   it('un archivo sin hash se revalida', async () => {

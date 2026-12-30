@@ -1,3 +1,14 @@
+import { isIP } from 'node:net';
+
+/** La dirección que agregó el proxy de confianza, o la de la conexión si no es una IP. */
+export function ipDelCliente(
+  cabecera: string | undefined,
+  ipConexion: string | undefined,
+): string | undefined {
+  const ultima = cabecera?.split(',').at(-1)?.trim() ?? '';
+  return isIP(ultima) === 0 ? ipConexion : ultima;
+}
+
 const IPV4_EN_IPV6 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
 const GRUPOS_IPV6 = 8;
 const GRUPOS_DE_RED = 4;

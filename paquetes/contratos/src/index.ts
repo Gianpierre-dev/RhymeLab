@@ -1,5 +1,5 @@
 export * from './ajuste';
-export { esquemaIdentificador, LIMITES } from './comun';
+export { CUOTAS, esquemaIdentificador, LIMITES } from './comun';
 export * from './credenciales';
 export * from './errores';
 export * from './letra';

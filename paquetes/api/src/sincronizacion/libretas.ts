@@ -1,4 +1,4 @@
-import type { DatosDeLibreta } from '@rhymelab/contratos';
+import { CUOTAS, type DatosDeLibreta } from '@rhymelab/contratos';
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
 import { libreta, pronunciacionSilaba, pronunciacionUsuario } from '../bd/esquema';
@@ -28,6 +28,7 @@ async function reemplazarDiccionario(
 export const almacenDeLibretas: Almacen<typeof libreta, DatosDeLibreta> = {
   tabla: libreta,
   copiaLosConflictos: false,
+  cuota: { vigentes: CUOTAS.libretas, conEliminados: CUOTAS.libretasConEliminadas },
 
   async leerDatos(acceso, filas) {
     const ids = filas.map(({ id }) => id);
@@ -62,4 +63,6 @@ export const almacenDeLibretas: Almacen<typeof libreta, DatosDeLibreta> = {
     }
     await reemplazarDiccionario(acceso, id, pronunciaciones);
   },
+
+  alEliminar: (acceso, id, ahora) => acceso.eliminarLetrasDe(id, ahora),
 };

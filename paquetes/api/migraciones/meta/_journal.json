@@ -8,6 +8,13 @@
       "when": 1798588769035,
       "tag": "0000_modelo_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798590371691,
+      "tag": "0001_huella_del_cambio",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,8 @@ export const cambioAplicado = pgTable(
     version: integer('version').notNull(),
     /** Letra creada, si el cambio terminó en una copia en conflicto. */
     copiaId: uuid('copia_id'),
+    /** Resumen del contenido del cambio; nulo en los guardados antes de esta columna. */
+    huella: text('huella'),
     creadoEn: fecha('creado_en').notNull(),
   },
   (t) => [

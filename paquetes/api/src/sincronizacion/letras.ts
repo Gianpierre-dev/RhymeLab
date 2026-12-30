@@ -1,4 +1,4 @@
-import type { DatosDeLetra } from '@rhymelab/contratos';
+import { CUOTAS, type DatosDeLetra } from '@rhymelab/contratos';
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
 import {
@@ -58,6 +58,7 @@ async function guardarVersion(
 export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
   tabla: letra,
   copiaLosConflictos: true,
+  cuota: { vigentes: CUOTAS.letras, conEliminados: CUOTAS.letrasConEliminadas },
 
   async leerDatos(acceso, filas) {
     const ids = filas.map(({ id }) => id);
@@ -106,8 +107,9 @@ export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
     await guardarVersion(acceso, id, datos, marcas);
   },
 
-  async revisar(acceso, { libretaId }) {
-    const suyas = await acceso.buscar(libreta, { donde: eq(libreta.id, libretaId) });
-    return suyas.length === 0 ? 'libreta_inexistente' : null;
+  async revisar(acceso, { libretaId, texto }) {
+    if (texto.length > CUOTAS.caracteresPorLetra) return 'cuota_excedida';
+    const [suya] = await acceso.buscar(libreta, { donde: eq(libreta.id, libretaId) });
+    return suya === undefined || suya.eliminadoEn !== null ? 'libreta_inexistente' : null;
   },
 };

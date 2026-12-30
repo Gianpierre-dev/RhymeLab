@@ -136,4 +136,21 @@ describe('con un proxy de confianza', () => {
     expect((await intentar('2.2.2.2', 99)).status).toBe(401);
     await conProxy.cerrar();
   });
+
+  it('si la cabecera falta o no trae una IP, cuenta la de la conexión', async () => {
+    const conProxy = await crearEntorno({ cabeceraIp: 'x-forwarded-for' });
+    const intentar = (i: number, ip: string) =>
+      conProxy.pedir('/api/ingreso', {
+        metodo: 'POST',
+        cuerpo: { email: `n${i}@prueba.test`, contrasena: 'mala' },
+        ip,
+        cabeceras: i % 2 === 0 ? {} : { 'x-forwarded-for': `1.2.3.4, inventada-${i}` },
+      });
+    const ip = ipNueva();
+    const estados = await estadosDe(31, (i) => intentar(i, ip));
+    expect(estados[29]).toBe(401);
+    expect(estados[30]).toBe(429);
+    expect((await intentar(99, ipNueva())).status).toBe(401);
+    await conProxy.cerrar();
+  });
 });

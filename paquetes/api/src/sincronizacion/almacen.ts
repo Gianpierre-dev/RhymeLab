@@ -33,6 +33,15 @@ export interface Almacen<T extends TablaSincronizada, TDatos> {
    * el cliente recibe lo que hay en el servidor y lo combina.
    */
   readonly copiaLosConflictos: boolean;
+  /** Cuántos registros puede tener cada usuario; sin ella, el recurso no los cuenta. */
+  readonly cuota?: CuotaDeRegistros;
+  /** Lo que arrastra eliminar un registro, en la misma transacción. */
+  alEliminar?(acceso: AccesoDeUsuario, id: string, ahora: Date): Promise<void>;
+}
+
+interface CuotaDeRegistros {
+  readonly vigentes: number;
+  readonly conEliminados: number;
 }
 
 export function marcasDeFila({ version, cambio, ahora }: MarcasDeGuardado) {

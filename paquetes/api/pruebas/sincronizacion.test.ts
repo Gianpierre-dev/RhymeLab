@@ -212,7 +212,7 @@ describe('conflicto de versiones', () => {
       versionConocida: 0,
       datos: letraDePrueba(libretaId, { texto: 'copia' }),
     });
-    if (resultado.estado !== 'copia_en_conflicto' || resultado.copia.eliminado) {
+    if (resultado.estado !== 'copia_en_conflicto' || !('datos' in resultado.copia)) {
       throw new Error('Se esperaba una copia en conflicto');
     }
     const { id: idCopia, datos } = resultado.copia;
@@ -349,6 +349,80 @@ describe('historial de versiones', () => {
   });
 });
 
+describe('libreta eliminada', () => {
+  it('elimina también sus letras, y cada una llega a los otros dispositivos', async () => {
+    const otraLibreta = await ana.crearLibreta();
+    const una = await crearLetra({ texto: 'una' });
+    const dos = await crearLetra({ texto: 'dos' });
+    await ana.enviar('letras', { id: dos, versionConocida: 1, datos: letraDePrueba(libretaId) });
+    const yaEliminada = await crearLetra();
+    await ana.enviar('letras', { id: yaEliminada, versionConocida: 1, eliminado: true });
+    const aSalvo = randomUUID();
+    const datos = letraDePrueba(otraLibreta);
+    await ana.enviar('letras', { id: aSalvo, versionConocida: 0, datos });
+    // Otro usuario con los mismos identificadores: no debe enterarse.
+    const beto = await entorno.registrar();
+    await beto.enviar('libretas', { id: libretaId, versionConocida: 0, datos: libretaDePrueba() });
+    await beto.enviar('letras', { id: una, versionConocida: 0, datos: letraDePrueba(libretaId) });
+    const deBeto = await beto.traer('letras');
+    const { cursor } = await ana.traer('letras');
+
+    const borrado = { idCambio: randomUUID(), id: libretaId, versionConocida: 1, eliminado: true };
+    expect(await ana.enviar('libretas', { ...borrado, eliminado: true })).toMatchObject({
+      estado: 'aplicado',
+      version: 2,
+    });
+
+    const novedades = await ana.traer('letras', `?desde=${cursor}&limite=1`);
+    expect(novedades).toMatchObject({ hayMas: true, registros: [{ id: una, eliminado: true }] });
+    const resto = await ana.traer('letras', `?desde=${novedades.cursor}`);
+    expect([...novedades.registros, ...resto.registros]).toMatchObject([
+      { id: una, version: 2, eliminado: true },
+      { id: dos, version: 3, eliminado: true },
+    ]);
+    expect(resto.registros).toHaveLength(1);
+    expect((await filasDeLetra(una))[0]).toMatchObject({ texto: 'una', libretaId });
+    expect((await filasDeLetra(aSalvo))[0]?.eliminadoEn).toBeNull();
+    expect(await beto.traer('letras')).toEqual(deBeto);
+
+    // Reenviar el borrado no vuelve a numerar nada, y la secuencia sigue sin repetirse.
+    await ana.enviar('libretas', { ...borrado, eliminado: true });
+    expect((await ana.traer('letras', `?desde=${resto.cursor}`)).registros).toEqual([]);
+    await ana.enviar('letras', { id: aSalvo, versionConocida: 1, datos });
+    const ultima = await ana.traer('letras', `?desde=${resto.cursor}`);
+    expect(ultima.registros).toMatchObject([{ id: aSalvo, version: 2 }]);
+  });
+
+  it('no admite letras: ni nuevas, ni movidas, ni recuperadas, ni copias', async () => {
+    const otraLibreta = await ana.crearLibreta();
+    const dentro = await crearLetra();
+    const fuera = randomUUID();
+    const datosDeFuera = letraDePrueba(otraLibreta);
+    await ana.enviar('letras', { id: fuera, versionConocida: 0, datos: datosDeFuera });
+    await ana.enviar('libretas', { id: libretaId, versionConocida: 1, eliminado: true });
+    const antes = await ana.traer('letras');
+
+    const datos = letraDePrueba(libretaId, { texto: 'nuevo' });
+    const intentos = [
+      { id: randomUUID(), versionConocida: 0 },
+      { id: fuera, versionConocida: 1 },
+      { id: dentro, versionConocida: 2 },
+      { id: dentro, versionConocida: 1 },
+    ];
+    for (const intento of intentos) {
+      expect(await ana.enviar('letras', { ...intento, datos })).toMatchObject({
+        estado: 'rechazado',
+        motivo: 'libreta_inexistente',
+      });
+    }
+    expect(await ana.traer('letras')).toEqual(antes);
+
+    // Lo escrito se puede salvar en otra libreta.
+    const salvado = { id: dentro, versionConocida: 2, datos: { ...datos, libretaId: otraLibreta } };
+    expect(await ana.enviar('letras', salvado)).toMatchObject({ estado: 'aplicado', version: 3 });
+  });
+});
+
 describe('traer cambios', () => {
   it('pagina por cursor, sin repetir ni saltarse registros', async () => {
     const ids = [await crearLetra(), await crearLetra(), await crearLetra()];
@@ -385,21 +459,27 @@ describe('traer cambios', () => {
   });
 
   it('las respuestas cumplen los esquemas compartidos', async () => {
-    const id = await crearLetra();
-    const cambio = (versionConocida: number) => ({
+    const cambio = (id: string, versionConocida: number, destino = libretaId) => ({
       idCambio: randomUUID(),
       id,
       versionConocida,
       eliminado: false,
-      datos: letraDePrueba(libretaId),
+      datos: letraDePrueba(destino),
     });
-    const envio = await ana.enviarCrudo('letras', { cambios: [cambio(1), cambio(0), cambio(2)] });
+    const cambios = [
+      cambio(await crearLetra(), 1),
+      cambio(await crearLetra(), 0),
+      cambio(randomUUID(), 3),
+      cambio(randomUUID(), 0, randomUUID()),
+    ];
+    const envio = await ana.enviarCrudo('letras', { cambios });
     const { respuestaDeEnvio, respuestaDeTraida } = ESQUEMAS_DE_RECURSO.letras;
     const { resultados } = v.parse(respuestaDeEnvio, await envio.json());
     expect(resultados.map(({ estado }) => estado)).toEqual([
       'aplicado',
       'copia_en_conflicto',
-      'aplicado',
+      'inexistente',
+      'rechazado',
     ]);
     const traida = await ana.pedir('/api/sincronizacion/letras');
     expect(v.is(respuestaDeTraida, await traida.json())).toBe(true);
@@ -415,6 +495,15 @@ describe('validación', () => {
     ['demasiados cambios', 'letras', () => ({
       cambios: Array.from({ length: 51 }, () => ({ ...base(), eliminado: true })),
     })],
+    ['dos cambios del mismo registro', 'letras', () => {
+      const cambio = conDatos(letraDePrueba(libretaId)).cambios[0];
+      return {
+        cambios: [
+          cambio,
+          { ...cambio, idCambio: randomUUID(), id: cambio?.id.toUpperCase(), versionConocida: 1 },
+        ],
+      };
+    }],
     ['identificador inválido', 'letras', () => ({
       cambios: [{ ...base(), id: '1', eliminado: true }],
     })],

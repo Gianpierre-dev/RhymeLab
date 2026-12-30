@@ -2,17 +2,20 @@ import { esquemaIngreso, esquemaRegistro, type RespuestaDeSesion } from '@rhymel
 import { isAPIError } from 'better-auth/api';
 import { Hono, type Context } from 'hono';
 import type { Dependencias } from '../aplicacion';
+import { cadenaDeCausas, codigoDe } from '../causas';
 import type { EntornoDeApp } from '../http/entorno';
 import { leerCuerpo, limitarCuerpo } from '../http/entrada';
 import { ErrorDeApi } from '../http/errores';
-import type { Autenticacion } from './better-auth';
-import { claveDeIp } from './direccion-ip';
+import { conCausa, type Autenticacion } from './better-auth';
+import { claveDeIp, ipDelCliente } from './direccion-ip';
 import { ControlDeIntentos, limitesDeIngreso, limitesDeRegistro } from './limite-de-intentos';
 import { copiarCookies } from './sesion';
 
 const TAMANO_MAXIMO = 16 * 1024;
 const YA_EXISTE = 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL';
 const NO_COINCIDE = 'INVALID_EMAIL_OR_PASSWORD';
+/** Código de Postgres para una restricción de unicidad. */
+const VALOR_DUPLICADO = '23505';
 
 interface UsuarioDeBetterAuth {
   readonly id: string;
@@ -24,16 +27,26 @@ function presentar({ id, name, email }: UsuarioDeBetterAuth): RespuestaDeSesion 
   return { usuario: { id, nombre: name, email } };
 }
 
+const tieneCodigo = (error: unknown, codigo: string) =>
+  isAPIError(error) && error.body?.code === codigo;
+
+/** También cuando otro registro simultáneo se adelantó y la base rechazó el segundo. */
+const esEmailRegistrado = (error: unknown) =>
+  tieneCodigo(error, YA_EXISTE) ||
+  cadenaDeCausas(error).some((causa) => codigoDe(causa) === VALOR_DUPLICADO);
+
+const sonCredencialesInvalidas = (error: unknown) => tieneCodigo(error, NO_COINCIDE);
+
 /** Traduce el rechazo que se espera de Better Auth; cualquier otro es un fallo real. */
 async function traducir<T>(
   tarea: Promise<T>,
-  codigoDeBetterAuth: string,
+  esElEsperado: (error: unknown) => boolean,
   codigo: 'email_registrado' | 'credenciales_invalidas',
 ): Promise<T> {
   try {
     return await tarea;
   } catch (error) {
-    if (isAPIError(error) && error.body?.code === codigoDeBetterAuth) throw new ErrorDeApi(codigo);
+    if (esElEsperado(error)) throw new ErrorDeApi(codigo);
     throw error;
   }
 }
@@ -46,7 +59,8 @@ export function crearRutasDeAcceso(
   const { cabeceraIp } = configuracion;
 
   function ipDe(c: Context<EntornoDeApp>): string {
-    return claveDeIp(cabeceraIp === '' ? c.env.ipConexion : c.req.header(cabeceraIp));
+    const cabecera = cabeceraIp === '' ? undefined : c.req.header(cabeceraIp);
+    return claveDeIp(ipDelCliente(cabecera, c.env.ipConexion));
   }
 
   return new Hono<EntornoDeApp>()
@@ -55,12 +69,14 @@ export function crearRutasDeAcceso(
       await intentos.exigir(limitesDeRegistro(ipDe(c)));
 
       const { headers, response } = await traducir(
-        autenticacion.api.signUpEmail({
-          body: { name: nombre, email, password: contrasena },
-          headers: c.req.raw.headers,
-          returnHeaders: true,
-        }),
-        YA_EXISTE,
+        conCausa(() =>
+          autenticacion.api.signUpEmail({
+            body: { name: nombre, email, password: contrasena },
+            headers: c.req.raw.headers,
+            returnHeaders: true,
+          }),
+        ),
+        esEmailRegistrado,
         'email_registrado',
       );
       copiarCookies(headers, c);
@@ -77,7 +93,7 @@ export function crearRutasDeAcceso(
           headers: c.req.raw.headers,
           returnHeaders: true,
         }),
-        NO_COINCIDE,
+        sonCredencialesInvalidas,
         'credenciales_invalidas',
       );
       await intentos.olvidarFallos(email, ip);
