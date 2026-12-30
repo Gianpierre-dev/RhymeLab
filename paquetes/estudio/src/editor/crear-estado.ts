@@ -1,6 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { EditorState, type Extension } from '@codemirror/state';
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view';
+import type { Correcciones } from '../logica/correcciones';
 import { limpiarPegado, textoDeHtml } from '../logica/pegado';
 import { letraAnalizada, type Configuracion } from './estado';
 import { margenDeBarras } from './margen-de-barras';
@@ -48,11 +49,12 @@ export function crearEstadoDelEditor(
   letra: string,
   configuracion: Configuracion,
   { alCambiar, alSenalarLinea }: AvisosDelEditor,
+  correcciones?: Correcciones,
 ): EditorState {
   return EditorState.create({
     doc: letra,
     extensions: [
-      letraAnalizada(configuracion),
+      letraAnalizada(configuracion, correcciones),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       EditorState.allowMultipleSelections.of(true),

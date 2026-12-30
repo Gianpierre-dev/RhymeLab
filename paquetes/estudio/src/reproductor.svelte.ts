@@ -6,6 +6,7 @@ import {
   type DeteccionDeTempo,
   type TapTempo,
 } from '@rhymelab/ritmo';
+import type { DatosDePista, RejillaDePista } from './almacen/tipos';
 import { exponerReproductor } from './audio/diagnostico';
 import { MotorDeAudio } from './audio/motor';
 import { esArchivoDeAudio, mezclarAMono } from './logica/entradas-del-reproductor';
@@ -39,6 +40,14 @@ export interface RelojCompartido {
   suscribir(oyente: OyenteDeRitmo): () => void;
 }
 
+/** Se entera de lo que hay que guardar de la pista. */
+export interface OyenteDePista {
+  alCargar(archivo: File, rejilla: RejillaDePista): void;
+  /** Cambió la rejilla de la pista cargada. */
+  alAjustar(rejilla: RejillaDePista): void;
+  alQuitar(): void;
+}
+
 /** Estado del reproductor y acciones sobre él. */
 export class Reproductor {
   ajustes = $state.raw<AjustesDeRitmo>(AJUSTES_DE_RITMO_INICIALES);
@@ -53,6 +62,7 @@ export class Reproductor {
   error = $state('');
   /** Resultado de la última acción, para lectores de pantalla. */
   aviso = $state('');
+  oyente: OyenteDePista | null = null;
 
   readonly rejilla = $derived(rejillaDe(this.ajustes, this.pista !== null));
   readonly #duracion = $derived(this.pista?.duracion ?? null);
@@ -135,6 +145,8 @@ export class Reproductor {
 
   ajustar(cambios: Partial<AjustesDeRitmo>): void {
     this.ajustes = { ...this.ajustes, ...cambios };
+    const cambiaLaRejilla = 'bpm' in cambios || 'compas' in cambios || 'primerTiempo' in cambios;
+    if (this.pista !== null && cambiaLaRejilla) this.oyente?.alAjustar(this.#rejillaDePista);
     void this.#aplicarEnMarcha();
   }
 
@@ -155,17 +167,37 @@ export class Reproductor {
       this.error = `«${archivo.name}» no se puede cargar. Elige un archivo .mp3, .wav u .ogg.`;
       return;
     }
+    if (!(await this.#abrirPista(archivo, archivo.name))) return;
+    this.aviso = `Pista cargada: ${archivo.name}`;
+    this.oyente?.alCargar(archivo, this.#rejillaDePista);
+    this.detectar();
+  }
+
+  /** Vuelve a poner una pista guardada, con la rejilla que tenía. */
+  async restaurarPista({ archivo, nombre, bpm, compas, primerTiempo }: DatosDePista): Promise<void> {
+    if (!(await this.#abrirPista(archivo, nombre))) return;
+    this.ajustes = { ...this.ajustes, bpm, compas, primerTiempo };
+  }
+
+  /** Devuelve si se pudo leer. */
+  async #abrirPista(archivo: Blob, nombre: string): Promise<boolean> {
     this.detener();
     this.error = '';
     this.cargandoPista = true;
     try {
-      const buffer = await this.#motor.decodificar(await archivo.arrayBuffer());
-      this.#usarPista(archivo.name, buffer);
+      this.#usarPista(nombre, await this.#motor.decodificar(await archivo.arrayBuffer()));
+      return true;
     } catch (error) {
-      this.#fallar(`No se pudo leer «${archivo.name}». Puede estar dañado.`, error);
+      this.#fallar(`No se pudo leer «${nombre}». Puede estar dañado.`, error);
+      return false;
     } finally {
       this.cargandoPista = false;
     }
+  }
+
+  get #rejillaDePista(): RejillaDePista {
+    const { bpm, compas, primerTiempo } = this.ajustes;
+    return { bpm, compas, primerTiempo };
   }
 
   quitarPista(): void {
@@ -175,6 +207,7 @@ export class Reproductor {
     this.propuesta = null;
     this.#reiniciarAjustesDePista();
     this.aviso = 'Pista quitada';
+    this.oyente?.alQuitar();
   }
 
   detectar(): void {
@@ -202,8 +235,7 @@ export class Reproductor {
     this.#frecuencia = buffer.sampleRate;
     this.#reiniciarAjustesDePista();
     this.pista = { nombre, duracion: buffer.duration, muestras: mezclarAMono(canales) };
-    this.aviso = `Pista cargada: ${nombre}`;
-    this.detectar();
+    this.propuesta = null;
   }
 
   #reiniciarAjustesDePista(): void {

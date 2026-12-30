@@ -31,10 +31,10 @@ import {
   quitarAcento,
   quitarRima,
   sePuedeMarcar,
+  SIN_CORRECCIONES,
   type Correcciones,
 } from './logica/correcciones';
 import { cargarDiccionario } from './logica/diccionario';
-import { LETRA_DE_EJEMPLO } from './logica/letra-de-ejemplo';
 import { detallarPalabra, type DetalleDePalabra } from './logica/palabra';
 import { agregarPronunciacion, quitarPronunciacion } from './logica/pronunciacion';
 import { VISTA_INICIAL, type Vista } from './logica/vista';
@@ -45,6 +45,20 @@ export type EstadoDelIngles =
   /** Con lo que bloqueó el hilo principal al llegar, incluido el nuevo análisis. */
   | { readonly fase: 'listo'; readonly milisegundos: number };
 
+/** Se entera de lo que hay que guardar. */
+export interface OyenteDeEstudio {
+  /** Cambió el texto o alguna corrección por posición. */
+  alEditar(estado: EditorState): void;
+  alPronunciar(pronunciaciones: readonly PalabraPronunciada[]): void;
+}
+
+export interface LetraParaAbrir {
+  readonly texto: string;
+  readonly correcciones: Correcciones;
+  /** Diccionario del usuario de su libreta. */
+  readonly pronunciaciones: readonly PalabraPronunciada[];
+}
+
 /** Estado de la aplicación y acciones sobre la letra. */
 export class Estudio {
   ajustes = $state.raw<Ajustes>(AJUSTES_INICIALES);
@@ -52,6 +66,7 @@ export class Estudio {
   ingles = $state.raw<EstadoDelIngles>({ fase: 'cargando' });
   /** Resultado de la última acción, para lectores de pantalla. */
   aviso = $state('');
+  oyente: OyenteDeEstudio | null = null;
 
   #diccionarioIngles = $state.raw<DiccionarioPronunciacion>();
   #pronunciaciones = $state.raw<readonly PalabraPronunciada[]>([]);
@@ -71,12 +86,7 @@ export class Estudio {
   });
   readonly configuracion = $derived<Configuracion>({ opciones: this.#opciones, vista: this.vista });
 
-  #estado: EditorState = $state.raw<EditorState>(
-    crearEstadoDelEditor(LETRA_DE_EJEMPLO, this.configuracion, {
-      alCambiar: (estado) => (this.#estado = estado),
-      alSenalarLinea: (indice) => (this.#lineaSenalada = indice),
-    }),
-  );
+  #estado: EditorState = $state.raw<EditorState>(this.#crearEstado('', SIN_CORRECCIONES));
 
   readonly analizada = $derived(this.#estado.field(campoAnalisis));
   readonly correcciones = $derived(this.#estado.field(campoCorrecciones));
@@ -121,6 +131,29 @@ export class Estudio {
       editor.destroy();
       this.#editor = null;
     };
+  }
+
+  /** Reemplaza la letra. El historial de deshacer empieza de nuevo. */
+  abrir({ texto, correcciones, pronunciaciones }: LetraParaAbrir): void {
+    this.#pronunciaciones = pronunciaciones;
+    this.#lineaSenalada = null;
+    this.#estado = this.#crearEstado(texto, correcciones);
+    this.#editor?.setState(this.#estado);
+  }
+
+  #crearEstado(texto: string, correcciones: Correcciones): EditorState {
+    const avisos = {
+      alCambiar: (estado: EditorState) => this.#recibir(estado),
+      alSenalarLinea: (indice: number | null) => (this.#lineaSenalada = indice),
+    };
+    return crearEstadoDelEditor(texto, this.configuracion, avisos, correcciones);
+  }
+
+  #recibir(estado: EditorState): void {
+    const previo = this.#estado;
+    this.#estado = estado;
+    const seCorrigio = previo.field(campoCorrecciones) !== estado.field(campoCorrecciones);
+    if (previo.doc !== estado.doc || seCorrigio) this.oyente?.alEditar(estado);
   }
 
   aplicar(configuracion: Configuracion): void {
@@ -208,11 +241,13 @@ export class Estudio {
 
   guardarPronunciacion(entrada: PalabraPronunciada): void {
     this.#pronunciaciones = agregarPronunciacion(this.#pronunciaciones, entrada);
+    this.oyente?.alPronunciar(this.#pronunciaciones);
     this.aviso = 'Pronunciación guardada';
   }
 
   quitarPronunciacion(palabra: string): void {
     this.#pronunciaciones = quitarPronunciacion(this.#pronunciaciones, palabra);
+    this.oyente?.alPronunciar(this.#pronunciaciones);
     this.aviso = 'Pronunciación original';
   }
 }

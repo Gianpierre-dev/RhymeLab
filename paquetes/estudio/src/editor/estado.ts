@@ -133,10 +133,13 @@ export function fragmentosElegidos(estado: EditorState): Rango[] {
 }
 
 /** Estado propio del editor de letras: configuración, correcciones y análisis. */
-export function letraAnalizada(configuracion: Configuracion): Extension {
+export function letraAnalizada(
+  configuracion: Configuracion,
+  correcciones: Correcciones = SIN_CORRECCIONES,
+): Extension {
   return [
     campoConfiguracion.init(() => configuracion),
-    campoCorrecciones,
+    campoCorrecciones.init(() => correcciones),
     correccionesEnElHistorial,
     campoFragmentos,
     campoAnalisis,

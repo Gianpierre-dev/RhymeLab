@@ -1,0 +1,23 @@
+/** Temas para sostener varias barras. */
+export const CONCEPTOS: readonly string[] = [
+  'La amistad', 'La ambición', 'El amor propio', 'El anonimato', 'El aprendizaje', 'La ausencia',
+  'La aventura', 'El azar', 'El barrio', 'La calma', 'El cambio', 'El cansancio',
+  'La casualidad', 'La ciudad de noche', 'La competencia', 'La confianza', 'La constancia',
+  'La contradicción', 'El coraje', 'La creatividad', 'La curiosidad', 'La deuda', 'El destino',
+  'La disciplina', 'La distancia', 'La duda', 'El ego', 'El encuentro', 'La envidia',
+  'El equilibrio', 'La escuela', 'La espera', 'La esperanza', 'El éxito', 'La fama',
+  'La familia', 'La fe', 'El fracaso', 'La fuerza de voluntad', 'El futuro', 'La generosidad',
+  'La gratitud', 'El hambre de ganar', 'La herencia', 'El hogar', 'La honestidad', 'El humor',
+  'La identidad', 'La igualdad', 'La imaginación', 'La impaciencia', 'La independencia',
+  'La infancia', 'La injusticia', 'El insomnio', 'La inspiración', 'La intuición', 'La inteligencia',
+  'La justicia', 'La juventud', 'La lealtad', 'La libertad', 'El liderazgo', 'La lucha diaria',
+  'La madurez', 'El mar', 'La mentira', 'El miedo', 'La memoria', 'La moda', 'La música',
+  'La naturaleza', 'La nostalgia', 'El olvido', 'El orgullo', 'La paciencia', 'El paso del tiempo',
+  'La paz', 'El perdón', 'El peligro', 'La perseverancia', 'El poder', 'La pobreza', 'El presente',
+  'La presión', 'Las promesas', 'La rabia', 'Las raíces', 'La rebeldía', 'Las redes sociales',
+  'El regreso', 'El respeto', 'La responsabilidad', 'La rivalidad', 'La rutina', 'La sabiduría',
+  'Las segundas oportunidades', 'La sencillez', 'La soledad', 'Los sueños', 'La suerte',
+  'La superación', 'La tecnología', 'La tentación', 'La traición', 'El trabajo', 'La tranquilidad',
+  'La unión', 'La valentía', 'El valor de la palabra', 'La vanidad', 'La vejez', 'La verdad',
+  'El viaje', 'La victoria', 'La vocación',
+];

@@ -6,6 +6,8 @@
     abierto: boolean;
     titulo: string;
     descripcion: string;
+    /** Pone el foco al abrir. Sin esto, va al primer control. */
+    alAbrir?: () => void;
     /** Devuelve el foco a quien abrió el diálogo. */
     alCerrar: () => void;
     children: Snippet;
@@ -13,7 +15,8 @@
     pie: Snippet;
   }
 
-  let { abierto = $bindable(), titulo, descripcion, alCerrar, children, pie }: Props = $props();
+  let { abierto = $bindable(), titulo, descripcion, alAbrir, alCerrar, children, pie }: Props =
+    $props();
 </script>
 
 <!-- Cabecera y pie fijos: solo se desplaza el cuerpo. -->
@@ -22,6 +25,11 @@
     <Dialog.Overlay class="fixed inset-0 z-40 bg-fondo/80" />
     <Dialog.Content
       class="fixed inset-x-3 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-1.5rem)] max-w-lg -translate-y-1/2 flex-col rounded-md border border-control bg-panel"
+      onOpenAutoFocus={(evento) => {
+        if (alAbrir === undefined) return;
+        evento.preventDefault();
+        alAbrir();
+      }}
       onCloseAutoFocus={(evento) => {
         evento.preventDefault();
         alCerrar();

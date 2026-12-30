@@ -1,0 +1,20 @@
+/** Palabras sueltas para meter en la siguiente barra. */
+export const PALABRAS: readonly string[] = [
+  'abismo', 'acero', 'aguja', 'alambre', 'alfombra', 'almohada', 'ancla', 'andén',
+  'antorcha', 'arena', 'armadura', 'arquitecto', 'asfalto', 'astronauta', 'azotea', 'balanza',
+  'ballena', 'barro', 'biblioteca', 'bosque', 'brújula', 'burbuja', 'cabina', 'cadena',
+  'calendario', 'callejón', 'caracol', 'carbón', 'cascada', 'castillo', 'cemento', 'cicatriz',
+  'cometa', 'corona', 'cosecha', 'cristal', 'cuaderno', 'desierto', 'diamante', 'dragón',
+  'eclipse', 'elefante', 'escalera', 'escenario', 'escudo', 'esmeralda', 'espejo', 'espuma',
+  'esquina', 'estatua', 'faro', 'fantasma', 'farol', 'flecha', 'fogata', 'frontera',
+  'fuego', 'gigante', 'girasol', 'glaciar', 'gladiador', 'grieta', 'guitarra', 'hierro',
+  'hormiga', 'huella', 'huracán', 'imán', 'invierno', 'jaula', 'laberinto', 'ladrillo',
+  'lágrima', 'lava', 'leyenda', 'libélula', 'linterna', 'lluvia', 'lobo', 'locura',
+  'madera', 'maleta', 'mapa', 'mariposa', 'martillo', 'medalla', 'micrófono', 'molino',
+  'moneda', 'montaña', 'murciélago', 'muralla', 'náufrago', 'nieve', 'nube', 'océano',
+  'oráculo', 'orquesta', 'oveja', 'pantera', 'papel', 'parlante', 'péndulo', 'pirámide',
+  'planeta', 'plástico', 'pólvora', 'prisma', 'puente', 'puerto', 'raíz', 'relámpago',
+  'reloj', 'remolino', 'rompecabezas', 'sábana', 'semáforo', 'semilla', 'serpiente', 'silencio',
+  'sirena', 'sombra', 'tambor', 'telaraña', 'terremoto', 'tiburón', 'tinta', 'tormenta',
+  'trampolín', 'trinchera', 'trueno', 'túnel', 'ventana', 'veneno', 'volcán', 'zapatilla',
+];
