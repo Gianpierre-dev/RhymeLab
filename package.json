@@ -13,8 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p paquetes/motor && tsc --noEmit -p paquetes/motor/pruebas && tsc --noEmit -p paquetes/datos && tsc --noEmit -p paquetes/ritmo && tsc --noEmit -p paquetes/ritmo/pruebas && tsc --noEmit -p paquetes/contratos && pnpm --filter @rhymelab/api typecheck && pnpm --filter @rhymelab/estudio typecheck",
     "lint": "eslint .",
-    "generar:diccionario": "tsx paquetes/datos/src/generar.ts",
-    "generar:rimas": "tsx paquetes/datos/src/generar-rimas.ts"
+    "generar:diccionario": "bun paquetes/datos/src/generar.ts",
+    "generar:rimas": "bun paquetes/datos/src/generar-rimas.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -22,7 +22,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
     "svelte": "^5.63.1",
-    "tsx": "^4.23.18",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
