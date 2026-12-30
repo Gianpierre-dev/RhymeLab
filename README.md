@@ -83,6 +83,16 @@ En desarrollo se leen de `paquetes/api/.env`. Las credenciales reales van en `pa
 
 El bucket necesita CORS con el origen de la aplicación, los métodos `PUT` y `GET` y la cabecera `content-type`. La clave necesita el permiso `s3:ListBucket`. No conviene activar el versionado.
 
+## Despliegue
+
+Un solo servicio en Railway, construido con el `Dockerfile` de la raíz: instala el workspace, compila la aplicación, genera las versiones Brotli de sus archivos y arranca la API, que aplica las migraciones antes de atender.
+
+```bash
+railway up --service rhymelab
+```
+
+La base solo tiene red privada. La tabla del sugeridor se carga desde fuera abriendo un proxy TCP temporal en el servicio `Postgres`, ejecutando `cargar:rimas` con esa conexión y cerrándolo al terminar.
+
 ## Fuentes de datos y licencias
 
 | Fuente | Uso | Licencia |
