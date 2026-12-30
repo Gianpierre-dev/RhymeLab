@@ -96,7 +96,7 @@ El origen del almacenamiento entra en la política de seguridad de contenido (`p
 
 Un solo servicio en Railway, construido con el `Dockerfile` de la raíz: instala el workspace, compila la aplicación, genera las versiones Brotli de sus archivos y arranca la API, que aplica las migraciones antes de atender.
 
-Cada push a `main` despliega. La versión nueva recibe tráfico solo cuando responde al chequeo de salud; si no arranca, sigue en servicio la anterior.
+Cada push a `main` despliega. La versión nueva recibe tráfico solo cuando responde al chequeo de salud (`GET /salud`, que comprueba que la base contesta); si no, sigue en servicio la anterior.
 
 La infraestructura está descrita en `.railway/railway.ts`; las variables se definen en el servicio y no pasan por ese archivo.
 

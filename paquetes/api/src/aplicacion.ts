@@ -18,6 +18,7 @@ import { ErrorDeApi } from './http/errores';
 import { exigirOrigen } from './http/origen';
 import { politicaDeContenido } from './http/politica-de-contenido';
 import { registrarFallo } from './http/registro-de-fallos';
+import { crearRutaDeSalud } from './http/salud';
 import { crearRutasDeRimas } from './rimas/rutas';
 import { crearRutasDeSincronizacion } from './sincronizacion/rutas';
 
@@ -75,6 +76,7 @@ export function crearAplicacion(dependencias: Dependencias) {
   app.notFound(() => new ErrorDeApi('no_encontrado').responder());
 
   app.route('/api', crearApi(dependencias));
+  app.route('/salud', crearRutaDeSalud(dependencias.bd));
   if (directorioApp !== '') app.route('/', crearRutasDeArchivos(directorioApp));
   return app;
 }

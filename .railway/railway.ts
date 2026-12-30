@@ -28,8 +28,8 @@ export default defineRailway(() => {
   const rhymelab = service('rhymelab', {
     source: github('Gianpierre-dev/RhymeLab'),
     build: { buildEnvironment: 'V3', builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' },
-    // La versión nueva recibe tráfico solo cuando responde; si no, sigue la anterior.
-    healthcheck: '/',
+    // La versión nueva recibe tráfico solo cuando atiende y su base contesta; si no, sigue la anterior.
+    healthcheck: '/salud',
     healthcheckTimeout: 120,
     replicas: { [REGION]: 1 },
   });

@@ -12,7 +12,13 @@ import {
 } from './ayudas';
 
 /** Únicas rutas que responden sin sesión. Ampliar esta lista es una decisión de seguridad. */
-const PUBLICAS = ['POST /api/registro', 'POST /api/ingreso', 'GET /api/letra-compartida'];
+const PUBLICAS = [
+  'POST /api/registro',
+  'POST /api/ingreso',
+  'GET /api/letra-compartida',
+  // La consulta la plataforma al desplegar. Solo dice si la base contesta.
+  'GET /salud',
+];
 /** Sirven los archivos de la app, que no contienen datos. */
 const ARCHIVOS = ['GET /assets/*', 'GET /*'];
 
