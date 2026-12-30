@@ -1,0 +1,275 @@
+import {
+  detectarTempo,
+  posicionEn,
+  registrarPulsacion,
+  TAP_VACIO,
+  type DeteccionDeTempo,
+  type TapTempo,
+} from '@rhymelab/ritmo';
+import { exponerReproductor } from './audio/diagnostico';
+import { MotorDeAudio } from './audio/motor';
+import { esArchivoDeAudio, mezclarAMono } from './logica/entradas-del-reproductor';
+import type { OyenteDeRitmo, PosicionMusical } from './logica/planificador';
+import {
+  AJUSTES_DE_RITMO_INICIALES,
+  bpmDesdeTap,
+  crearTramo,
+  inicioDelTransporte,
+  necesitaEstirar,
+  rejillaDe,
+  reubicar,
+  type AjustesDeRitmo,
+} from './logica/transporte';
+
+export interface Pista {
+  readonly nombre: string;
+  readonly duracion: number;
+  /** Mezcla mono, para dibujarla y detectar su tempo. */
+  readonly muestras: Float32Array;
+}
+
+/** Lo que comparten el reproductor, el entrenador y la grabación. */
+export interface RelojCompartido {
+  /** `AudioContext.currentTime`. */
+  readonly ahora: number;
+  /** Segundos que tarda en oírse lo que suena en `ahora`. */
+  readonly latenciaDeSalida: number;
+  /** `null` si no suena nada. */
+  posicion(instante?: number): PosicionMusical | null;
+  suscribir(oyente: OyenteDeRitmo): () => void;
+}
+
+/** Estado del reproductor y acciones sobre él. */
+export class Reproductor {
+  ajustes = $state.raw<AjustesDeRitmo>(AJUSTES_DE_RITMO_INICIALES);
+  pista = $state.raw<Pista | null>(null);
+  sonando = $state(false);
+  cargandoPista = $state(false);
+  cargandoEstirador = $state(false);
+  /** Punto de la pista desde donde se reproducirá. Solo importa si no está sonando. */
+  cabezal = $state(0);
+  /** Tempo detectado que el usuario todavía no confirma. */
+  propuesta = $state.raw<DeteccionDeTempo | null>(null);
+  error = $state('');
+  /** Resultado de la última acción, para lectores de pantalla. */
+  aviso = $state('');
+
+  readonly rejilla = $derived(rejillaDe(this.ajustes, this.pista !== null));
+  readonly #duracion = $derived(this.pista?.duracion ?? null);
+
+  readonly #motor = new MotorDeAudio(() => this.#terminar());
+  #frecuencia = 0;
+  #tap: TapTempo = TAP_VACIO;
+  #activando = false;
+
+  readonly reloj: RelojCompartido;
+
+  constructor() {
+    const motor = this.#motor;
+    const { planificador } = motor;
+    this.reloj = {
+      get ahora() {
+        return planificador.ahora;
+      },
+      get latenciaDeSalida() {
+        return motor.latenciaDeSalida;
+      },
+      posicion: (instante) => planificador.posicion(instante),
+      suscribir: (oyente) => planificador.suscribir(oyente),
+    };
+    if (import.meta.env.DEV) exponerReproductor(this);
+  }
+
+  /** Para conectar otras fuentes al mismo reloj. Se pide tras un gesto del usuario. */
+  get contexto(): AudioContext {
+    return this.#motor.contexto;
+  }
+
+  /** Todo lo que suena en el reproductor, antes de salir a los parlantes. */
+  get salida(): AudioNode {
+    return this.#motor.salida;
+  }
+
+  /** Lo que se oye en este momento o, en reposo, el punto donde está el cabezal. */
+  posicion(): PosicionMusical {
+    const audible = this.reloj.posicion(this.reloj.ahora - this.reloj.latenciaDeSalida);
+    if (audible !== null) return audible;
+    return { ...posicionEn(this.rejilla, this.cabezal), tiempoDePista: this.cabezal, vueltas: 0 };
+  }
+
+  async reproducir(): Promise<void> {
+    if (this.sonando || this.#activando || this.cargandoPista) return;
+    this.#activando = true;
+    this.error = '';
+    try {
+      await this.#motor.activar();
+      if (this.#faltaEstirador()) await this.#prepararEstirador();
+      if (this.#duracion !== null && this.cabezal >= this.#duracion) this.cabezal = 0;
+      this.#sonarDesde(this.cabezal, this.#proximoInstante());
+      this.sonando = true;
+    } catch (error) {
+      this.#fallar('No se pudo iniciar el audio. Revisa la salida de sonido.', error);
+    } finally {
+      this.#activando = false;
+    }
+  }
+
+  /** La pista queda donde iba; el beat vuelve a su primer golpe. */
+  detener(): void {
+    if (!this.sonando) return;
+    const { tiempoDePista } = this.posicion();
+    this.cabezal = this.pista === null ? 0 : tiempoDePista;
+    this.sonando = false;
+    this.#motor.detener();
+  }
+
+  volverAlInicio(): void {
+    this.saltar(inicioDelTransporte(this.ajustes, this.#duracion));
+  }
+
+  saltar(tiempo: number): void {
+    const destino = Math.max(0, Math.min(tiempo, this.#duracion ?? tiempo));
+    if (this.sonando) this.#sonarDesde(destino, this.#proximoInstante());
+    else this.cabezal = destino;
+  }
+
+  ajustar(cambios: Partial<AjustesDeRitmo>): void {
+    this.ajustes = { ...this.ajustes, ...cambios };
+    void this.#aplicarEnMarcha();
+  }
+
+  marcarPrimerTiempo(tiempo: number): void {
+    this.ajustar({ primerTiempo: tiempo });
+    this.aviso = 'Primer tiempo marcado';
+  }
+
+  /** `instante` en segundos de cualquier reloj constante. */
+  pulsarTempo(instante: number): void {
+    this.#tap = registrarPulsacion(this.#tap, instante);
+    const bpm = bpmDesdeTap(this.#tap, this.sonando ? this.ajustes.velocidad : 1);
+    if (bpm !== undefined) this.ajustar({ bpm });
+  }
+
+  async cargarPista(archivo: File): Promise<void> {
+    if (!esArchivoDeAudio(archivo.name)) {
+      this.error = `«${archivo.name}» no se puede cargar. Elige un archivo .mp3, .wav u .ogg.`;
+      return;
+    }
+    this.detener();
+    this.error = '';
+    this.cargandoPista = true;
+    try {
+      const buffer = await this.#motor.decodificar(await archivo.arrayBuffer());
+      this.#usarPista(archivo.name, buffer);
+    } catch (error) {
+      this.#fallar(`No se pudo leer «${archivo.name}». Puede estar dañado.`, error);
+    } finally {
+      this.cargandoPista = false;
+    }
+  }
+
+  quitarPista(): void {
+    this.detener();
+    this.#motor.usarPista(null);
+    this.pista = null;
+    this.propuesta = null;
+    this.#reiniciarAjustesDePista();
+    this.aviso = 'Pista quitada';
+  }
+
+  detectar(): void {
+    if (this.pista === null) return;
+    this.error = '';
+    this.propuesta = detectarTempo(this.pista.muestras, this.#frecuencia) ?? null;
+    if (this.propuesta === null) {
+      this.error = 'No se encontró un tempo claro. Escribe el BPM o usa Tap Tempo.';
+    }
+  }
+
+  confirmarPropuesta(): void {
+    if (this.propuesta === null) return;
+    const { bpm, primerTiempo } = this.propuesta;
+    this.ajustar({ bpm, primerTiempo });
+    this.propuesta = null;
+    this.aviso = 'Tempo confirmado';
+  }
+
+  #usarPista(nombre: string, buffer: AudioBuffer): void {
+    const canales = Array.from({ length: buffer.numberOfChannels }, (_, canal) =>
+      buffer.getChannelData(canal),
+    );
+    this.#motor.usarPista(buffer);
+    this.#frecuencia = buffer.sampleRate;
+    this.#reiniciarAjustesDePista();
+    this.pista = { nombre, duracion: buffer.duration, muestras: mezclarAMono(canales) };
+    this.aviso = `Pista cargada: ${nombre}`;
+    this.detectar();
+  }
+
+  #reiniciarAjustesDePista(): void {
+    const { primerTiempo, loopActivo, loop, velocidad, tono } = AJUSTES_DE_RITMO_INICIALES;
+    this.ajustes = { ...this.ajustes, primerTiempo, loopActivo, loop, velocidad, tono };
+    this.cabezal = 0;
+  }
+
+  #estirando(): boolean {
+    return this.pista !== null && necesitaEstirar(this.ajustes);
+  }
+
+  #faltaEstirador(): boolean {
+    return this.#estirando() && !this.#motor.estiradorListo;
+  }
+
+  #proximoInstante(): number {
+    return this.#motor.proximoInstante(this.#estirando());
+  }
+
+  #sonarDesde(pista: number, instante: number): void {
+    const origen = { reproduccion: instante, pista };
+    this.#motor.reproducir(crearTramo(this.ajustes, this.#duracion, origen));
+  }
+
+  /** Lo que suena toma los ajustes nuevos sin perder su lugar. */
+  async #aplicarEnMarcha(): Promise<void> {
+    if (!this.sonando) return;
+    // Si ya está listo no se espera: el cambio se aplica en el acto.
+    if (this.#faltaEstirador()) await this.#prepararEstirador();
+    const instante = this.#proximoInstante();
+    const { planificador } = this.#motor;
+    const posicion = planificador.posicion(instante);
+    const anterior = planificador.rejilla;
+    if (posicion === null || anterior === null) return;
+
+    const hayPista = this.pista !== null;
+    this.#sonarDesde(
+      reubicar(anterior, this.rejilla, hayPista, posicion.tiempoDePista),
+      instante,
+    );
+  }
+
+  async #prepararEstirador(): Promise<void> {
+    this.cargandoEstirador = true;
+    try {
+      await this.#motor.prepararEstirador();
+    } catch (error) {
+      // La pista sigue disponible como es.
+      this.ajustes = { ...this.ajustes, velocidad: 1, tono: 0 };
+      this.#fallar('No se pudo cargar el cambio de velocidad y tono.', error);
+    } finally {
+      this.cargandoEstirador = false;
+    }
+  }
+
+  #terminar(): void {
+    this.detener();
+    this.cabezal = 0;
+  }
+
+  #fallar(mensaje: string, error: unknown): void {
+    this.error = mensaje;
+    console.error(mensaje, error);
+  }
+}
+
+/** Uno solo para toda la app: el entrenador y la grabación usan su `reloj`. */
+export const reproductor = new Reproductor();

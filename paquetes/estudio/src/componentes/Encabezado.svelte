@@ -6,9 +6,15 @@
     estudio: Estudio;
     idDeControles: string;
     controlesAbiertos: boolean;
+    beatAbierto: boolean;
   }
 
-  let { estudio, idDeControles, controlesAbiertos = $bindable() }: Props = $props();
+  let {
+    estudio,
+    idDeControles,
+    controlesAbiertos = $bindable(),
+    beatAbierto = $bindable(),
+  }: Props = $props();
 </script>
 
 {#snippet flecha(trazo: string)}
@@ -61,5 +67,13 @@
     onclick={() => (controlesAbiertos = !controlesAbiertos)}
   >
     Ajustes
+  </button>
+  <button
+    type="button"
+    class={['boton', beatAbierto && 'boton-principal']}
+    aria-expanded={beatAbierto}
+    onclick={() => (beatAbierto = !beatAbierto)}
+  >
+    Beat
   </button>
 </header>
