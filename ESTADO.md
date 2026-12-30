@@ -25,19 +25,27 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 8, cuenta y sincronización.** Paquetes `paquetes/contratos` y `paquetes/api` (Hono sobre Bun, PostgreSQL con Drizzle, Better Auth, sincronización con detección de conflictos, cuotas y límite de intentos) y, en la aplicación, cuenta opcional con una base local por cuenta y sincronización entre dispositivos. Probado en navegador con dos perfiles. Detalle en `odd/tasks/api-y-sincronizacion.md`.
 
-- **Fase 9, biblioteca en la nube (servidor).** Subida y descarga con URL prefirmadas, pistas y tomas sincronizadas y límites de espacio. Probado con un almacenamiento falso; falta Wasabi real. Detalle en `odd/tasks/biblioteca-en-la-nube.md`.
+- **Fase 9, biblioteca en la nube.** Subida y descarga con URL prefirmadas, pistas y tomas sincronizadas, límites de espacio, y respaldo y descarga en segundo plano desde la aplicación. Probado con un almacenamiento de pruebas; falta Wasabi real. Detalle en `odd/tasks/biblioteca-en-la-nube.md`.
 
 - **Fase 10, sugeridor de rimas.** Tabla de 673.485 palabras con sus claves de rima, ruta de consulta (mediana de 0,44 ms) y panel de sugerencias en el editor. Detalle en `odd/tasks/sugeridor-de-rimas.md`.
 
 - **Fase 11, historial, compartir, búsqueda y estadísticas.** Versiones con restauración, enlaces de solo lectura con su página pública, búsqueda en todas las letras, estadísticas de entrenamiento y estímulos propios. Detalle en `odd/tasks/historial-compartir-busqueda-estadisticas.md`.
 
+- **Fase 12, cierre.** `README.md`, generadores con Bun y verificación independiente de la aplicación: encontró cuatro defectos de pérdida o mezcla de datos locales (borrados remotos y traslado al ingresar), ya corregidos. Detalle en `odd/tasks/api-y-sincronizacion.md`, L11. Suite completa: 2309 tests.
+
 ## En curso
 
-- **Fase 9, biblioteca en la nube en la aplicación** (tarea T2 de `odd/tasks/biblioteca-en-la-nube.md`).
+Nada. El código de las 12 fases está escrito y verificado con tests; falta probarlo contra servicios reales (ver «Pendiente de entorno»).
 
 ## Pendiente
 
-- Fase 12: cierre (README, verificación independiente de la aplicación y limpieza).
+- Un texto apartado al cerrar la pestaña cuya letra ya no existe se conserva en el navegador, pero no se recupera ni se muestra: hace falta guardar con él el título y la libreta para poder devolverlo como letra.
+- Una subida muy lenta que termina después de la hora de reserva deja un archivo huérfano en el almacenamiento.
+- La migración `0004` no tiene vuelta atrás.
+- La API no expone el espacio usado; la aplicación solo muestra cuántas pistas y tomas están respaldadas.
+- El enlace compartido se limpia de la barra de direcciones al abrirlo, así que no se puede copiar desde ahí.
+- La espera entre pestañas durante el ingreso no tiene test automático.
+- El benchmark 3 del motor (límite de 50 ms) puede fallar por pocos milisegundos con la máquina cargada.
 
 ## Límites conocidos del motor
 

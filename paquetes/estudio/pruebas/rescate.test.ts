@@ -100,6 +100,20 @@ describe('rescate al cerrar la pestaña', () => {
     expect(deposito.length).toBe(0);
   });
 
+  it('si aplicar lo apartado falla, reintentar no repite la copia', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(almacen.letras, 'modificar').mockRejectedValueOnce(new Error('sin espacio'));
+    apartarEscrituras(deposito, 'p1', [letraCon('apartado')], Date.now() - HORA);
+    await rescatarEscrituras(deposito, almacen);
+    expect(deposito.length).toBe(1);
+
+    await rescatarEscrituras(deposito, almacen);
+    expect(await textoGuardado()).toBe('apartado');
+    const copias = (await almacen.letras.listar()).filter(({ id }) => id !== LETRA_ID);
+    expect(copias.map(({ datos }) => datos)).toEqual([{ ...LETRA, copiaDe: LETRA_ID }]);
+    expect(deposito.length).toBe(0);
+  });
+
   it('si lo apartado ya estaba guardado, no hace nada', async () => {
     const contenido = { texto: LETRA.texto, rimasManuales: [], acentosForzados: [] };
     apartarEscrituras(deposito, 'p1', [{ recurso: 'letras', id: LETRA_ID, contenido }], Date.now() - HORA);

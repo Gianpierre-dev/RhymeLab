@@ -80,7 +80,10 @@ async function rescatarLetraEnDuda(
   const { id } = escritura;
   const guardada = await almacen.letras.leer(id);
   if (guardada !== undefined) {
-    await almacen.letras.guardar(crypto.randomUUID(), { ...guardada.datos, copiaDe: id });
+    const copia = { ...guardada.datos, copiaDe: id };
+    // Si aplicar falla, esto se reintenta en cada carga: la copia no se repite.
+    const yaCopiada = (await almacen.letras.listar()).some(({ datos }) => sonIguales(datos, copia));
+    if (!yaCopiada) await almacen.letras.guardar(crypto.randomUUID(), copia);
   }
   await aplicarEscritura(almacen, escritura);
 }
