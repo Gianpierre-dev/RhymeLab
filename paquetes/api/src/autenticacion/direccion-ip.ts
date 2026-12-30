@@ -12,10 +12,12 @@ export function ipDelCliente(
 const IPV4_EN_IPV6 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i;
 const GRUPOS_IPV6 = 8;
 const GRUPOS_DE_RED = 4;
+/** De los cuatro grupos (/64), el último aporta solo sus 8 bits altos: /56. */
+const MASCARA_DEL_ULTIMO_GRUPO = 0xff00;
 
 /**
- * Clave para contar intentos por origen. Una conexión IPv6 dispone de una red
- * /64 completa, así que se cuenta la red y no cada dirección.
+ * Clave para contar intentos por origen. Un cliente IPv6 suele disponer de una
+ * red /56 completa, así que se cuenta la red y no cada dirección.
  */
 export function claveDeIp(ip: string | undefined): string {
   if (ip === undefined || ip === '') return 'desconocida';
@@ -27,6 +29,9 @@ export function claveDeIp(ip: string | undefined): string {
   const inicio = izquierda === '' ? [] : izquierda.split(':');
   const fin = derecha === undefined || derecha === '' ? [] : derecha.split(':');
   const ceros = Array<string>(Math.max(0, GRUPOS_IPV6 - inicio.length - fin.length)).fill('0');
-  const red = [...inicio, ...ceros, ...fin].slice(0, GRUPOS_DE_RED);
-  return `${red.map((grupo) => grupo.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+  const red = [...inicio, ...ceros, ...fin]
+    .slice(0, GRUPOS_DE_RED)
+    .map((grupo) => Number.parseInt(grupo, 16));
+  red.push((red.pop() ?? 0) & MASCARA_DEL_ULTIMO_GRUPO);
+  return `${red.map((grupo) => grupo.toString(16)).join(':')}::/56`;
 }

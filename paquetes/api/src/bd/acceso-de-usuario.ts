@@ -1,7 +1,7 @@
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { BaseDeDatos } from './conexion';
-import { letra, secuenciaCambios } from './esquema';
+import { letra, letraVersion, secuenciaCambios } from './esquema';
 
 /** Tabla cuyas filas pertenecen a un usuario. */
 export type TablaDeUsuario = PgTable & { readonly usuarioId: PgColumn };
@@ -122,6 +122,23 @@ export class AccesoDeUsuario {
       })
       .from(numeradas)
       .where(this.#propias(letra, eq(letra.id, numeradas.id)));
+  }
+
+  /** Deja solo las versiones más recientes de una letra. */
+  async descartarVersionesAntiguas(letraId: string, conservar: number): Promise<void> {
+    const deLaLetra = eq(letraVersion.letraId, letraId);
+    const primeraSobrante = this.#bd
+      .select({ version: letraVersion.version })
+      .from(letraVersion)
+      .where(this.#propias(letraVersion, deLaLetra))
+      .orderBy(desc(letraVersion.version))
+      .offset(conservar)
+      .limit(1);
+    // Si no sobra ninguna, la subconsulta da nulo y no se borra nada.
+    await this.eliminar(
+      letraVersion,
+      sql`${deLaLetra} and ${letraVersion.version} <= (${primeraSobrante})`,
+    );
   }
 
   /**

@@ -97,11 +97,19 @@ export async function crearEntorno(cambios: Partial<ConfiguracionDeApp> = {}) {
 
 export type Entorno = Awaited<ReturnType<typeof crearEntorno>>;
 
+function buscarCookie(respuesta: Response, nombre: RegExp): string {
+  const cookies = respuesta.headers.getSetCookie().map((cookie) => cookie.split(';')[0] ?? '');
+  return cookies.find((cookie) => nombre.test(cookie)) ?? '';
+}
+
+/** Cookie de sesión de una respuesta, lista para reenviarla. */
 export function cookieDe(respuesta: Response): string {
-  return respuesta.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(';')[0])
-    .join('; ');
+  return buscarCookie(respuesta, /session_token=/);
+}
+
+/** Cookie que reconoce al navegador, aparte de la sesión. */
+export function cookieDeDispositivo(respuesta: Response): string {
+  return buscarCookie(respuesta, /dispositivo=/);
 }
 
 export interface DatosPorRecurso {

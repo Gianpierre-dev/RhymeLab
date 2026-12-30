@@ -29,6 +29,8 @@ export const CUOTAS = {
   libretasConEliminadas: 1_000,
   letrasConEliminadas: 20_000,
   caracteresPorLetra: 50_000,
+  /** No rechaza nada: al guardar una versión nueva se descartan las más antiguas. */
+  versionesPorLetra: 100,
 } as const;
 
 export function textoGuardable(maximo: number) {

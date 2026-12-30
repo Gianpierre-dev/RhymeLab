@@ -53,6 +53,7 @@ async function guardarVersion(
   const transcurrido = ahora.getTime() - (ultima?.creadoEn.getTime() ?? -Infinity);
   if (transcurrido < MINIMO_ENTRE_VERSIONES) return;
   await acceso.insertar(letraVersion, [{ letraId, version, titulo, texto, creadoEn: ahora }]);
+  await acceso.descartarVersionesAntiguas(letraId, CUOTAS.versionesPorLetra);
 }
 
 export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {

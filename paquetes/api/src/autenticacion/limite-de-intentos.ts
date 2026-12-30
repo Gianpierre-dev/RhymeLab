@@ -15,21 +15,38 @@ export function limitesDeRegistro(ip: string): Limite[] {
   return [{ clave: `registro:ip:${ip}`, maximo: 10, ventana: 60 * MINUTO }];
 }
 
-function claveDeCuentaEIp(email: string, ip: string): string {
-  return `ingreso:cuenta-ip:${ip}:${email}`;
+/** Quién intenta ingresar. El email llega normalizado por su esquema. */
+export interface OrigenDeIngreso {
+  readonly email: string;
+  readonly ip: string;
+  /** Navegador que ya ingresó a esta cuenta, o `null` si no se lo reconoce. */
+  readonly dispositivo: string | null;
+}
+
+const VENTANA_DE_INGRESO = 15 * MINUTO;
+
+/** El contador que un ingreso correcto reinicia. */
+function limitePropio({ email, ip, dispositivo }: OrigenDeIngreso): Limite {
+  const clave =
+    dispositivo === null
+      ? `ingreso:cuenta-ip:${ip}:${email}`
+      : `ingreso:cuenta-dispositivo:${dispositivo}:${email}`;
+  return { clave, maximo: 10, ventana: VENTANA_DE_INGRESO };
 }
 
 /**
  * El límite por cuenta es más alto que el de cuenta e IP: frena un ataque
- * repartido entre muchas IP sin que un tercero bloquee al dueño con pocos intentos.
+ * repartido entre muchas IP. Como un tercero puede agotarlo, no se aplica a un
+ * dispositivo reconocido, que tiene su propio contador.
  */
-export function limitesDeIngreso(email: string, ip: string): Limite[] {
-  const ventana = 15 * MINUTO;
-  return [
-    { clave: claveDeCuentaEIp(email, ip), maximo: 10, ventana },
-    { clave: `ingreso:ip:${ip}`, maximo: 30, ventana },
-    { clave: `ingreso:cuenta:${email}`, maximo: 50, ventana },
+export function limitesDeIngreso(origen: OrigenDeIngreso): Limite[] {
+  const ventana = VENTANA_DE_INGRESO;
+  const limites = [
+    limitePropio(origen),
+    { clave: `ingreso:ip:${origen.ip}`, maximo: 30, ventana },
   ];
+  if (origen.dispositivo !== null) return limites;
+  return [...limites, { clave: `ingreso:cuenta:${origen.email}`, maximo: 50, ventana }];
 }
 
 export class ControlDeIntentos {
@@ -44,10 +61,10 @@ export class ControlDeIntentos {
     for (const limite of limites) await this.contar(limite);
   }
 
-  async olvidarFallos(email: string, ip: string): Promise<void> {
+  async olvidarFallos(origen: OrigenDeIngreso): Promise<void> {
     await this.bd
       .delete(limiteIntentos)
-      .where(eq(limiteIntentos.clave, claveDeCuentaEIp(email, ip)));
+      .where(eq(limiteIntentos.clave, limitePropio(origen).clave));
   }
 
   private async contar({ clave, maximo, ventana }: Limite): Promise<void> {

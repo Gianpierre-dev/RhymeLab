@@ -1,9 +1,20 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crearEntorno, type Entorno } from './ayudas';
+
+/** Linux, donde corre el servidor, falla así con los nombres largos; Windows dice que no existen. */
+vi.mock('node:fs/promises', async (importarOriginal) => {
+  const original = await importarOriginal<typeof import('node:fs/promises')>();
+  const readFile = (ruta: string) => {
+    if (basename(ruta).length <= 255) return original.readFile(ruta);
+    const error = Object.assign(new Error('ENAMETOOLONG: name too long'), { code: 'ENAMETOOLONG' });
+    return Promise.reject(error);
+  };
+  return { ...original, readFile };
+});
 
 const INDICE = '<!doctype html><title>RhymeLab</title>';
 const GUION = 'console.log("hola")';
@@ -89,6 +100,23 @@ describe('archivos de la app', () => {
     for (const ruta of ['/%00', '/letras/%00', '/a%00.js', '/assets/%00', '/assets/a%00.js']) {
       expect((await entorno.pedir(ruta)).status, ruta).toBe(404);
     }
+  });
+
+  it('un nombre más largo de lo que admite el disco no existe, y no se registra como fallo', async () => {
+    const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const largo = 'a'.repeat(5_000);
+    const estados: number[] = [];
+    for (const ruta of [`/${largo}`, `/${largo}.js`, `/assets/${largo}.js`, `/letras/${largo}`]) {
+      estados.push((await entorno.pedir(ruta)).status);
+    }
+    // El nombre cabe, pero el de su versión comprimida (`.br`) ya no.
+    const justo = `/${'a'.repeat(251)}.js`;
+    const cabeceras = { 'accept-encoding': 'br' };
+    estados.push((await entorno.pedir(justo, { cabeceras })).status);
+    const registrados = espia.mock.calls.length;
+    espia.mockRestore();
+    expect(estados).toEqual([404, 404, 404, 404, 404]);
+    expect(registrados).toBe(0);
   });
 
   it('un archivo sin hash se revalida', async () => {

@@ -2,29 +2,48 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { cadenaDeCausas, codigoDe } from '../causas';
 
 const LARGO_MAXIMO = 500;
+/** Lo que se llega a analizar: acota el costo de sanear, venga lo que venga. */
+const LARGO_ANALIZADO = 2_000;
 /** Drizzle agrega los parámetros al final del mensaje: ahí van letras, emails y tokens. */
 const PARAMETROS = /\bparams:[^]*$/i;
-const EMAIL = /[^\s"'<>=(]+@[^\s"'<>)]+/g;
-/** Tokens, firmas, resúmenes de contraseñas e identificadores. */
-const VALOR_OPACO = /[\w+/=%-]*(?:[a-z]\d|\d[a-z]|[A-Z]\d|\d[A-Z])[\w+/=%-]*/g;
-const LARGO_DE_VALOR_OPACO = 20;
+/** Un email tiene como máximo 254 caracteres. */
+const EMAIL = /[^\s"'<>=(]{1,254}@[^\s"'<>)]+/g;
+/** Tokens, firmas, resúmenes de contraseñas e identificadores, si mezclan letras y dígitos. */
+const VALOR_OPACO = /[\w+/=%-]{20,}/g;
+const MEZCLA = /[a-z][^]*\d|\d[^]*[a-z]/i;
+/** Comienzo legible de una ruta, como `/api/sincronizacion/letras/`. */
+const INICIO_DE_RUTA = /^(?:\/[a-z-]+)+\//;
 const CONTROL = /\p{Cc}+/gu;
 /** Los mensajes de esta clase de errores de Postgres repiten el dato que falló. */
 const DATO_NO_VALIDO = /^22/;
 const LINEA_DE_PILA = /^\s+at .*:\d+:\d+\)?$/;
 
+/** Corta en un espacio: un secreto partido por la mitad ya no se reconocería como tal. */
+function acortar(texto: string): string {
+  if (texto.length <= LARGO_ANALIZADO) return texto;
+  const inicio = texto.slice(0, LARGO_ANALIZADO);
+  return `${inicio.slice(0, Math.max(0, inicio.search(/\s\S*$/)))} …`;
+}
+
+function ocultar(valor: string): string {
+  if (!MEZCLA.test(valor)) return valor;
+  return `${INICIO_DE_RUTA.exec(valor)?.[0] ?? ''}[oculto]`;
+}
+
 function sanear(texto: string): string {
-  return texto
+  return acortar(texto)
     .replace(PARAMETROS, '')
     .replace(EMAIL, '[email]')
-    .replace(VALOR_OPACO, (valor) => (valor.length < LARGO_DE_VALOR_OPACO ? valor : '[oculto]'))
+    .replace(VALOR_OPACO, ocultar)
     .replace(CONTROL, ' ')
     .slice(0, LARGO_MAXIMO);
 }
 
 function mensajeDe(error: Error): string {
   // La consulta solo lleva marcadores ($1, $2…): sus valores van aparte.
-  if (error instanceof DrizzleQueryError) return `falló la consulta ${error.query}`;
+  if (error instanceof DrizzleQueryError) {
+    return `falló la consulta ${error.query.slice(0, LARGO_ANALIZADO)}`;
+  }
   if (DATO_NO_VALIDO.test(codigoDe(error))) return 'la base de datos no aceptó un valor';
   return sanear(error.message);
 }
@@ -38,7 +57,12 @@ function describir(error: unknown): string {
 /** Dónde ocurrió, sin la cabecera de la pila, que repite el mensaje. */
 function ubicacionDe(error: unknown): string[] {
   if (!(error instanceof Error)) return [];
-  return (error.stack ?? '').split('\n').filter((linea) => LINEA_DE_PILA.test(linea));
+  const { message, stack = '' } = error;
+  const inicio = stack.indexOf(message);
+  return stack
+    .slice(inicio === -1 ? 0 : inicio + message.length)
+    .split('\n')
+    .filter((linea) => linea.length <= LARGO_MAXIMO && LINEA_DE_PILA.test(linea));
 }
 
 /**

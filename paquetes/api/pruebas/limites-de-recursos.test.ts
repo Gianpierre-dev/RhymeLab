@@ -9,11 +9,14 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { letra, libreta } from '../src/bd/esquema';
+import { ajusteUsuario, letra, letraVersion, libreta } from '../src/bd/esquema';
 import {
+  AJUSTE_DE_PRUEBA,
   crearEntorno,
+  ID_DE_AJUSTES,
   letraDePrueba,
   libretaDePrueba,
+  MINUTO,
   type Entorno,
   type UsuarioDePrueba,
 } from './ayudas';
@@ -201,6 +204,71 @@ describe('cuota por usuario', () => {
     const sobra = { id: randomUUID(), versionConocida: 0, datos };
     expect(await ana.enviar('libretas', sobra)).toMatchObject(CUOTA_EXCEDIDA);
     expect(await entorno.bd.$count(libreta, eq(libreta.usuarioId, ana.id))).toBe(CUOTAS.libretas);
+  });
+
+  it('versiones por letra: conserva las más recientes, también tras eliminar y recuperar', async () => {
+    const libretaId = await ana.crearLibreta();
+    const guardar = (id: string, versionConocida: number) =>
+      ana.enviar('letras', { id, versionConocida, datos: letraDePrueba(libretaId) });
+    const versionesDe = async (id: string) => {
+      const filas = await entorno.bd
+        .select({ version: letraVersion.version })
+        .from(letraVersion)
+        .where(eq(letraVersion.letraId, id))
+        .orderBy(letraVersion.version);
+      return filas.map(({ version }) => version);
+    };
+    const id = randomUUID();
+    const vecina = randomUUID();
+    await guardar(id, 0);
+    await guardar(vecina, 0);
+    // Un historial que ya pasaba del tope antes de que existiera.
+    await entorno.bd.execute(sql`
+      insert into letra_version (usuario_id, letra_id, version, titulo, texto, creado_en)
+      select ${ana.id}, ${id}, n, '', '', now() from generate_series(2, 250) n`);
+    await entorno.bd.update(letra).set({ version: 250 }).where(eq(letra.id, id));
+
+    entorno.reloj.avanzar(10 * MINUTO);
+    expect(await guardar(id, 250)).toMatchObject({ estado: 'aplicado', version: 251 });
+    const { versionesPorLetra } = CUOTAS;
+    const ultimas = Array.from({ length: versionesPorLetra }, (_, i) => 252 - versionesPorLetra + i);
+    expect(await versionesDe(id)).toEqual(ultimas);
+
+    await ana.enviar('letras', { id, versionConocida: 251, eliminado: true });
+    expect(await versionesDe(id)).toEqual(ultimas);
+    entorno.reloj.avanzar(10 * MINUTO);
+    await guardar(id, 252);
+    expect(await versionesDe(id)).toEqual([...ultimas.slice(1), 253]);
+    expect(await versionesDe(vecina)).toEqual([1]);
+  });
+
+  it('ajustes: una sola fila por usuario, en la petición y en la base', async () => {
+    const datos = AJUSTE_DE_PRUEBA;
+    await ana.enviar('ajustes', { id: ID_DE_AJUSTES, versionConocida: 0, datos });
+    const otro = { idCambio: randomUUID(), id: randomUUID(), versionConocida: 0, eliminado: false };
+    const respuesta = await ana.enviarCrudo('ajustes', { cambios: [{ ...otro, datos }] });
+    expect(respuesta.status).toBe(400);
+
+    // Aunque la validación faltara, la base no admite la segunda fila.
+    const ahora = new Date();
+    const insercion = entorno.bd.insert(ajusteUsuario).values({
+      usuarioId: ana.id,
+      id: otro.id,
+      perfil: 'latino',
+      tolerancia: 'estricta',
+      version: 1,
+      cambio: 999,
+      creadoEn: ahora,
+      actualizadoEn: ahora,
+    });
+    await expect(insercion).rejects.toMatchObject({
+      cause: { code: '23505', constraint: 'ajuste_usuario_unico' },
+    });
+    const filas = await entorno.bd
+      .select()
+      .from(ajusteUsuario)
+      .where(eq(ajusteUsuario.usuarioId, ana.id));
+    expect(filas).toMatchObject([{ id: ID_DE_AJUSTES, version: 1 }]);
   });
 
   it('caracteres por letra: ni al crear, ni al editar, ni en una copia', async () => {

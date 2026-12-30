@@ -8,6 +8,7 @@ import { leerCuerpo, limitarCuerpo } from '../http/entrada';
 import { ErrorDeApi } from '../http/errores';
 import { conCausa, type Autenticacion } from './better-auth';
 import { claveDeIp, ipDelCliente } from './direccion-ip';
+import { DispositivosReconocidos } from './dispositivo';
 import { ControlDeIntentos, limitesDeIngreso, limitesDeRegistro } from './limite-de-intentos';
 import { copiarCookies } from './sesion';
 
@@ -56,6 +57,7 @@ export function crearRutasDeAcceso(
   autenticacion: Autenticacion,
 ) {
   const intentos = new ControlDeIntentos(bd, reloj);
+  const dispositivos = new DispositivosReconocidos(configuracion, reloj);
   const { cabeceraIp } = configuracion;
 
   function ipDe(c: Context<EntornoDeApp>): string {
@@ -80,12 +82,13 @@ export function crearRutasDeAcceso(
         'email_registrado',
       );
       copiarCookies(headers, c);
+      dispositivos.recordar(c, email, null);
       return c.json(presentar(response.user), 201);
     })
     .post('/ingreso', limitarCuerpo(TAMANO_MAXIMO), async (c) => {
       const { email, contrasena } = await leerCuerpo(c, esquemaIngreso);
-      const ip = ipDe(c);
-      await intentos.exigir(limitesDeIngreso(email, ip));
+      const origen = { email, ip: ipDe(c), dispositivo: dispositivos.reconocer(c, email) };
+      await intentos.exigir(limitesDeIngreso(origen));
 
       const { headers, response } = await traducir(
         autenticacion.api.signInEmail({
@@ -96,8 +99,9 @@ export function crearRutasDeAcceso(
         sonCredencialesInvalidas,
         'credenciales_invalidas',
       );
-      await intentos.olvidarFallos(email, ip);
+      await intentos.olvidarFallos(origen);
       copiarCookies(headers, c);
+      dispositivos.recordar(c, email, origen.dispositivo);
       return c.json(presentar(response.user));
     })
     .post('/salida', async (c) => {

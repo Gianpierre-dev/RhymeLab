@@ -169,6 +169,66 @@ describe('secretos en los registros', () => {
   });
 });
 
+describe('saneado de textos largos', () => {
+  const LARGO = 200_000;
+  const SECRETO = 'Zk3vQ9xLr7TbWm2NpYs8HcJd5FgAeUi4';
+
+  function registrar(mensaje: string, peticion = 'GET /api/sesion') {
+    const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = new Error(mensaje);
+    const inicio = performance.now();
+    registrarFallo(error, peticion);
+    const duracion = performance.now() - inicio;
+    const escrito = espia.mock.calls.flat().map(String).join('\n');
+    espia.mockRestore();
+    return { duracion, escrito };
+  }
+
+  it.each([
+    ['letras sin fin', 'a'],
+    ['dígitos sin fin', '1'],
+    ['guiones', '-'],
+    ['arrobas', 'a@'],
+    ['puntos', 'a.'],
+    ['casi parámetros', 'params '],
+    ['casi una pila', '\n    at :1'],
+    ['tokens', `${SECRETO} `],
+    ['emails', 'ana@prueba.test '],
+  ])('%s: tarda pocos milisegundos y no deja secretos', (_nombre, trozo) => {
+    const relleno = trozo.repeat(Math.ceil(LARGO / trozo.length));
+    for (const mensaje of [relleno, `Falló ${SECRETO} de ana@prueba.test ${relleno}`]) {
+      const { duracion, escrito } = registrar(mensaje, `GET /${relleno}`);
+      expect(duracion).toBeLessThan(50);
+      expect(escrito).not.toMatch(/Zk3v|ana@|prueba\.test/);
+      expect(escrito.length).toBeLessThan(5_000);
+    }
+  });
+
+  it('un secreto partido por el recorte tampoco se escribe', () => {
+    // Los tokens se acortan al ocultarlos, así que el punto de corte queda a la vista.
+    for (let corrimiento = 0; corrimiento < 33; corrimiento += 1) {
+      const mensaje = `${'x'.repeat(corrimiento)} ${`${SECRETO} `.repeat(200)}`;
+      expect(registrar(mensaje).escrito).not.toContain('Zk3');
+      const conEmails = `${'x'.repeat(corrimiento)} ${`${'q'.repeat(60)}@prueba.test `.repeat(200)}`;
+      expect(registrar(conEmails).escrito).not.toContain('qq');
+    }
+  });
+
+  it('conserva la ruta y los nombres de la base, y oculta los identificadores', () => {
+    const id = randomUUID();
+    const { escrito } = registrar(
+      'violates foreign key constraint "pronunciacion_silaba_palabra_fk"\n    at verso:1:1',
+      `GET /api/sincronizacion/letras/${id}`,
+    );
+    expect(escrito).toContain('GET /api/sincronizacion/letras/[oculto]');
+    expect(escrito).toContain('pronunciacion_silaba_palabra_fk');
+    expect(escrito).not.toContain(id);
+    // Una línea del mensaje no se hace pasar por la pila.
+    expect(escrito.split('\n')).not.toContain('    at verso:1:1');
+    expect(escrito).toMatch(/\n\s+at .*integridad-y-secretos/);
+  });
+});
+
 describe('S6: rutas de archivos con un carácter nulo', () => {
   it.each(['/%00', '/a%00.js', '/assets/%00'])('%s no es un fallo del servidor', async (ruta) => {
     const conArchivos = await crearEntorno({ directorioApp: 'carpeta-que-no-existe' });
