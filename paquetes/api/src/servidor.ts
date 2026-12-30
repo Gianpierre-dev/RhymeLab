@@ -25,7 +25,13 @@ const { bd } = conectar({
 const reloj = () => new Date();
 const almacenamiento =
   configuracion.almacenamiento && crearAlmacenamientoS3(configuracion.almacenamiento, { reloj });
-const app = crearAplicacion({ bd, reloj, configuracion, almacenamiento });
+const app = crearAplicacion({
+  bd,
+  reloj,
+  configuracion,
+  almacenamiento,
+  origenDelAlmacenamiento: configuracion.almacenamiento?.puntoDeAcceso,
+});
 
 /** Bun levanta el servidor con lo que exporta el archivo de entrada. */
 export default {

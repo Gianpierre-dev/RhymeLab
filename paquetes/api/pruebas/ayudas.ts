@@ -64,11 +64,12 @@ export function ipNueva(): string {
 interface OpcionesDeEntorno {
   /** Por defecto hay un almacenamiento en memoria. */
   readonly conAlmacenamiento?: boolean;
+  readonly origenDelAlmacenamiento?: string;
 }
 
 export async function crearEntorno(
   cambios: Partial<ConfiguracionDeApp> = {},
-  { conAlmacenamiento = true }: OpcionesDeEntorno = {},
+  { conAlmacenamiento = true, origenDelAlmacenamiento }: OpcionesDeEntorno = {},
 ) {
   const cliente = await PGlite.create();
   const bd = drizzle({ client: cliente, schema: esquema });
@@ -80,6 +81,7 @@ export async function crearEntorno(
     reloj: reloj.leer,
     configuracion: { ...CONFIGURACION, ...cambios },
     almacenamiento: conAlmacenamiento ? almacenamiento : undefined,
+    origenDelAlmacenamiento,
   });
 
   async function pedir(ruta: string, peticion: Peticion = {}): Promise<Response> {

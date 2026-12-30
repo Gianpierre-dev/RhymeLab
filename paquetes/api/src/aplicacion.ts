@@ -16,6 +16,7 @@ import { crearRutasDeArchivos } from './http/archivos';
 import type { EntornoDeApp } from './http/entorno';
 import { ErrorDeApi } from './http/errores';
 import { exigirOrigen } from './http/origen';
+import { politicaDeContenido } from './http/politica-de-contenido';
 import { registrarFallo } from './http/registro-de-fallos';
 import { crearRutasDeRimas } from './rimas/rutas';
 import { crearRutasDeSincronizacion } from './sincronizacion/rutas';
@@ -26,6 +27,8 @@ export interface Dependencias {
   readonly configuracion: ConfiguracionDeApp;
   /** Sin él, las rutas de la biblioteca responden 503 y el resto funciona igual. */
   readonly almacenamiento?: Almacenamiento | undefined;
+  /** Origen al que el navegador sube y del que baja los archivos de la biblioteca. */
+  readonly origenDelAlmacenamiento?: string | undefined;
 }
 
 function crearApi(dependencias: Dependencias) {
@@ -59,7 +62,11 @@ export function crearAplicacion(dependencias: Dependencias) {
   const { directorioApp } = dependencias.configuracion;
   const app = new Hono<EntornoDeApp>();
 
-  app.use(secureHeaders());
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: politicaDeContenido(dependencias.origenDelAlmacenamiento),
+    }),
+  );
   app.onError((error, c) => {
     if (error instanceof ErrorDeApi) return error.responder();
     registrarFallo(error, `${c.req.method} ${c.req.path}`);

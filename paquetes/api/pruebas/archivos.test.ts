@@ -92,8 +92,7 @@ describe('archivos de la app', () => {
   it('las cabeceras de seguridad no bloquean WebAssembly', async () => {
     const { headers } = await entorno.pedir('/');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
-    const politica = headers.get('content-security-policy');
-    if (politica !== null) expect(politica).toContain("'wasm-unsafe-eval'");
+    expect(headers.get('content-security-policy')).toContain("'wasm-unsafe-eval'");
   });
 
   it('una ruta con un carácter nulo no existe', async () => {
