@@ -17,16 +17,20 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 4, editor de barras.** Aplicación `paquetes/estudio` (Svelte 5, CodeMirror 6, Tailwind 4, Bits UI): margen con barra y conteo, resaltado por grupo de rima, filtros, panel de palabra, rimas manuales y carga del diccionario en segundo plano. Verificado en navegador a 1440 y 390 px. JavaScript inicial 131,7 KB con Brotli; carga del diccionario 9,6 ms. Detalle en `odd/tasks/editor-de-barras.md`.
 
+- **Fase 5, reproductor de beats.** Paquete puro `paquetes/ritmo` (rejilla, loop, tap tempo, detección de BPM, planificador) y reproductor en la aplicación: carga de pista, forma de onda con rejilla, loop por compases, tempo, velocidad y tono independientes, y beat sintetizado. Detalle en `odd/tasks/reproductor-de-beats.md`.
+
+- **Fase 6, entrenador de freestyle y copia local.** Entrenador sincronizado con el reloj de audio (por segundos o por compases), cuatro bancos de estímulos, y guardado automático en IndexedDB de libretas, letras, ajustes y pista, con cola de cambios pendientes de sincronizar. Detalle en `odd/tasks/entrenador-y-copia-local.md`.
+
+- **Fase 8, servidor (primera parte).** Paquetes `paquetes/contratos` y `paquetes/api`: Hono sobre Bun, PostgreSQL con Drizzle, Better Auth, sincronización con detección de conflictos, cuotas y límite de intentos. Verificación independiente y revisión nativa hechas. Detalle en `odd/tasks/api-y-sincronizacion.md`.
+
 ## En curso
 
-- **Fase 5, reproductor de beats.** Hecho el paquete puro `paquetes/ritmo` (rejilla, loop, tap tempo, detección de BPM, planificador). Falta el reproductor en la aplicación. Tareas en `odd/tasks/reproductor-de-beats.md`.
+- **Fase 8, cliente de sincronización** en la aplicación (tarea T2 de `odd/tasks/api-y-sincronizacion.md`).
 
 ## Pendiente
 
-- Fase 5: reproductor de beats.
-- Fase 6: entrenador de freestyle y copia local.
 - Fase 7: grabación.
-- Fase 8: API, base de datos y sincronización.
+- Fase 8: cliente de sincronización y prueba con dos perfiles en el navegador.
 - Fase 9: biblioteca en la nube.
 - Fase 10: sugeridor de rimas.
 - Fase 11: historial, compartir, búsqueda y estadísticas.
@@ -42,7 +46,10 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 ## Pendiente de entorno
 
-- Bun no está instalado en esta máquina; hace falta antes de la Fase 8. Cuando esté, el script `generar:diccionario` pasa de `tsx` a Bun.
+- Bun es una dependencia de desarrollo del workspace; no hace falta instalarlo en la máquina.
+- Falta una base PostgreSQL real (Railway) para probar la concurrencia entre conexiones: los tests corren contra PGlite, que usa una sola conexión.
+- Faltan las credenciales de Wasabi para la Fase 9.
+- En Railway hay que definir `ANFITRION` y `CABECERA_IP`.
 
 ## Cómo trabajar
 
