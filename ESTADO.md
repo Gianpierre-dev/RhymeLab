@@ -21,20 +21,23 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 6, entrenador de freestyle y copia local.** Entrenador sincronizado con el reloj de audio (por segundos o por compases), cuatro bancos de estímulos, y guardado automático en IndexedDB de libretas, letras, ajustes y pista, con cola de cambios pendientes de sincronizar. Detalle en `odd/tasks/entrenador-y-copia-local.md`.
 
-- **Fase 8, servidor (primera parte).** Paquetes `paquetes/contratos` y `paquetes/api`: Hono sobre Bun, PostgreSQL con Drizzle, Better Auth, sincronización con detección de conflictos, cuotas y límite de intentos. Verificación independiente y revisión nativa hechas. Detalle en `odd/tasks/api-y-sincronizacion.md`.
+- **Fase 7, grabación.** Vista con la letra pintada y la barra activa por compás, cuenta de entrada, calibración de latencia, tomas por letra con volúmenes separados y exportación de la mezcla a WAV. Sin probar con micrófono y parlantes reales. Detalle en `odd/tasks/grabacion.md`.
+
+- **Fase 8, cuenta y sincronización.** Paquetes `paquetes/contratos` y `paquetes/api` (Hono sobre Bun, PostgreSQL con Drizzle, Better Auth, sincronización con detección de conflictos, cuotas y límite de intentos) y, en la aplicación, cuenta opcional con una base local por cuenta y sincronización entre dispositivos. Probado en navegador con dos perfiles. Detalle en `odd/tasks/api-y-sincronizacion.md`.
+
+- **Fase 9, biblioteca en la nube (servidor).** Subida y descarga con URL prefirmadas, pistas y tomas sincronizadas y límites de espacio. Probado con un almacenamiento falso; falta Wasabi real. Detalle en `odd/tasks/biblioteca-en-la-nube.md`.
+
+- **Fase 10, sugeridor de rimas.** Tabla de 673.485 palabras con sus claves de rima, ruta de consulta (mediana de 0,44 ms) y panel de sugerencias en el editor. Detalle en `odd/tasks/sugeridor-de-rimas.md`.
+
+- **Fase 11, historial, compartir, búsqueda y estadísticas.** Versiones con restauración, enlaces de solo lectura con su página pública, búsqueda en todas las letras, estadísticas de entrenamiento y estímulos propios. Detalle en `odd/tasks/historial-compartir-busqueda-estadisticas.md`.
 
 ## En curso
 
-- **Fase 8, cliente de sincronización** en la aplicación (tarea T2 de `odd/tasks/api-y-sincronizacion.md`).
+- **Fase 9, biblioteca en la nube en la aplicación** (tarea T2 de `odd/tasks/biblioteca-en-la-nube.md`).
 
 ## Pendiente
 
-- Fase 7: grabación.
-- Fase 8: cliente de sincronización y prueba con dos perfiles en el navegador.
-- Fase 9: biblioteca en la nube.
-- Fase 10: sugeridor de rimas.
-- Fase 11: historial, compartir, búsqueda y estadísticas.
-- Fase 12: cierre.
+- Fase 12: cierre (README, verificación independiente de la aplicación y limpieza).
 
 ## Límites conocidos del motor
 
@@ -48,8 +51,11 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - Bun es una dependencia de desarrollo del workspace; no hace falta instalarlo en la máquina.
 - Falta una base PostgreSQL real (Railway) para probar la concurrencia entre conexiones: los tests corren contra PGlite, que usa una sola conexión.
-- Faltan las credenciales de Wasabi para la Fase 9.
+- Faltan el bucket y las credenciales de Wasabi (variables `ALMACEN_*`). El bucket necesita CORS con el origen de la aplicación, los métodos `PUT` y `GET` y la cabecera `content-type`; la clave necesita `s3:ListBucket`; sin versionado.
 - En Railway hay que definir `ANFITRION` y `CABECERA_IP`.
+- La tabla del sugeridor se carga con `pnpm generar:rimas` y `pnpm --filter @rhymelab/api cargar:rimas`; falta probar la carga contra PostgreSQL real.
+- Falta elegir la licencia bajo la que se usa la lista de palabras del español (RLA-ES: GPL 3, LGPL 3 o MPL 1.1).
+- Falta probar la grabación con micrófono y parlantes reales, y en Firefox, Safari y un celular.
 
 ## Cómo trabajar
 
