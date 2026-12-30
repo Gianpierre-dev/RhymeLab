@@ -12,7 +12,8 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        // La configuración de Railway no pertenece a ningún paquete.
+        projectService: { allowDefaultProject: ['.railway/railway.ts'] },
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: ['.svelte'],
       },

@@ -81,14 +81,28 @@ En desarrollo se leen de `paquetes/api/.env`. Las credenciales reales van en `pa
 | `ALMACEN_PUNTO_DE_ACCESO`, `ALMACEN_REGION`, `ALMACEN_BUCKET`, `ALMACEN_CLAVE_DE_ACCESO`, `ALMACEN_CLAVE_SECRETA` | Almacenamiento compatible con S3. Vacías las cinco, la biblioteca en la nube responde 503 y lo demás funciona. Con solo algunas, la API no arranca. |
 | `DIRECTORIO_APP` | Carpeta con la aplicación compilada que sirve la API. |
 
-El bucket necesita CORS con el origen de la aplicación, los métodos `PUT` y `GET` y la cabecera `content-type`. La clave necesita el permiso `s3:ListBucket`. No conviene activar el versionado.
+El bucket necesita CORS con el origen de la aplicación, los métodos `PUT` y `GET` y la cabecera `content-type`. No conviene activar el versionado.
+
+Cada entorno tiene su bucket y su clave, y la clave solo alcanza a su bucket: `s3:GetObject`, `s3:PutObject` y `s3:DeleteObject` sobre sus objetos, y `s3:ListBucket` sobre el bucket (sin este, consultar un archivo que no existe responde 403 en vez de 404).
+
+| Entorno | Bucket | Origen en CORS |
+|---|---|---|
+| Producción | `rhymelab-biblioteca` | El dominio del servicio |
+| Desarrollo | `rhymelab-desarrollo` | `http://localhost:5173` |
+
+El origen del almacenamiento entra en la política de seguridad de contenido (`paquetes/api/src/http/politica-de-contenido.ts`): el navegador solo se conecta con la aplicación y con él.
 
 ## Despliegue
 
 Un solo servicio en Railway, construido con el `Dockerfile` de la raíz: instala el workspace, compila la aplicación, genera las versiones Brotli de sus archivos y arranca la API, que aplica las migraciones antes de atender.
 
+Cada push a `main` despliega. La versión nueva recibe tráfico solo cuando responde al chequeo de salud; si no arranca, sigue en servicio la anterior.
+
+La infraestructura está descrita en `.railway/railway.ts`; las variables se definen en el servicio y no pasan por ese archivo.
+
 ```bash
-railway up --service rhymelab
+railway config plan     # muestra qué cambiaría, sin tocar nada
+railway config apply    # lo aplica
 ```
 
 La base solo tiene red privada. La tabla del sugeridor se carga desde fuera abriendo un proxy TCP temporal en el servicio `Postgres`, ejecutando `cargar:rimas` con esa conexión y cerrándolo al terminar.
@@ -98,7 +112,7 @@ La base solo tiene red privada. La tabla del sugeridor se carga desde fuera abri
 | Fuente | Uso | Licencia |
 |---|---|---|
 | [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) | Pronunciación del inglés. Su adaptación se distribuye en `paquetes/datos/generado/`, con el aviso en `LICENCIA-CMUDICT.txt`. | BSD de dos cláusulas |
-| [RLA-ES](https://github.com/LibreOffice/dictionaries/tree/master/es), diccionario ortográfico del español (Perú) | Clasifica las palabras ambiguas entre español e inglés y aporta las formas del español a la tabla de rimas. El archivo de carga no se versiona ni se distribuye. | GPL 3, LGPL 3 o MPL 1.1, a elección. **Pendiente de elegir.** |
+| [RLA-ES](https://github.com/LibreOffice/dictionaries/tree/master/es), diccionario ortográfico del español (Perú) | Clasifica las palabras ambiguas entre español e inglés y aporta las formas del español a la tabla de rimas. El archivo de carga no se versiona ni se distribuye. | Se ofrece bajo GPL 3, LGPL 3 o MPL 1.1, a elección; aquí se usa bajo **MPL 1.1**. |
 | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Cambio de velocidad y de tono. | MIT |
 
 Las fuentes se descargan de un commit fijo y se comprueban con su suma SHA-256 (`paquetes/datos/src/fuentes.ts`).

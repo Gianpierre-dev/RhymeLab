@@ -35,7 +35,7 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 ## En curso
 
-Nada. El código de las 12 fases está escrito y verificado con tests; falta probarlo contra servicios reales (ver «Pendiente de entorno»).
+Nada. Las 12 fases están en producción en https://rhymelab-production.up.railway.app (ver «Entorno»).
 
 ## Pendiente
 
@@ -55,15 +55,14 @@ Nada. El código de las 12 fases está escrito y verificado con tests; falta pro
 - La adaptación del inglés es literal según la tabla: `rock` sale `rak`.
 - El apóstrofo final no se reconoce: *livin'* se lee como *livin*.
 
-## Pendiente de entorno
+## Entorno
 
 - Bun es una dependencia de desarrollo del workspace; no hace falta instalarlo en la máquina.
 - Railway: proyecto `rhymelab` creado el 30/12/2026 con un servicio `Postgres` (PostgreSQL 18, volumen de 50 GB), enlazado a este repositorio con el CLI. Tiene las migraciones aplicadas y la tabla de rimas cargada (673.485 filas). La base solo tiene red privada: la dirección pública que se abrió para la puesta a punto se cerró el mismo día. Para volver a entrar desde fuera hay que crear un proxy TCP (`railway tcp-proxy create --port 5432 --service Postgres`) y cerrarlo al terminar.
-- Producción: servicio `rhymelab` desplegado el 30/12/2026 en https://rhymelab-production.up.railway.app con `railway up` y el `Dockerfile` de la raíz (la API sirve la aplicación precomprimida y aplica las migraciones al arrancar). No hay despliegue automático desde GitHub ni chequeo de salud de la plataforma. Probado en el sitio desplegado: registro, sincronización entre dos perfiles, sugeridor (373 ms de mediana vista desde el navegador, casi todo red), pista subida a Wasabi y reproducida, enlace compartido, 20 ediciones simultáneas (la más lenta, 2,4 s) y cookies con `Secure`, `HttpOnly` y `SameSite=Strict`. Falta una `Content-Security-Policy`.
-- Wasabi: bucket `rhymelab-biblioteca` (us-east-1) creado el 30/12/2026, sin versionado, con CORS para `http://localhost:5173` (`PUT`, `GET`, `content-type`). Subir, consultar, descargar y borrar con URL prefirmadas funcionan contra el bucket real. Las credenciales están en `paquetes/api/.env.local`, sin versionar. Falta agregar a CORS el origen de producción y probar el flujo desde el navegador con la API y una base real.
-- En Railway hay que definir `ANFITRION` y `CABECERA_IP`.
-- La tabla del sugeridor se carga con `pnpm generar:rimas` y `pnpm --filter @rhymelab/api cargar:rimas`; falta probar la carga contra PostgreSQL real.
-- Falta elegir la licencia bajo la que se usa la lista de palabras del español (RLA-ES: GPL 3, LGPL 3 o MPL 1.1).
+- Producción: servicio `rhymelab` desplegado el 30/12/2026 en https://rhymelab-production.up.railway.app con el `Dockerfile` de la raíz (la API sirve la aplicación precomprimida y aplica las migraciones al arrancar). Desde el 30/12/2026 cada push a `main` despliega, con chequeo de salud en `/`; la infraestructura está en `.railway/railway.ts` y las variables, solo en el servicio. Probado en el sitio desplegado: registro, sincronización entre dos perfiles, sugeridor (373 ms de mediana vista desde el navegador, casi todo red), pista subida a Wasabi y reproducida, enlace compartido, 20 ediciones simultáneas (la más lenta, 2,4 s) y cookies con `Secure`, `HttpOnly` y `SameSite=Strict`. La API envía una política de seguridad de contenido que solo admite código propio y conexiones con la aplicación y el almacenamiento.
+- Wasabi (us-east-1, sin versionado): `rhymelab-biblioteca` para producción, con CORS solo para el dominio del servicio, y `rhymelab-desarrollo` para desarrollo, con CORS para `http://localhost:5173`. Cada uno tiene su usuario (`rhymelab-produccion`, `rhymelab-desarrollo`) con una clave que solo alcanza a su bucket; se comprobó que ninguna puede leer ni escribir en el otro. La de producción está en las variables del servicio y la de desarrollo en `paquetes/api/.env.local`, sin versionar.
+- La tabla del sugeridor se carga con `pnpm generar:rimas` y `pnpm --filter @rhymelab/api cargar:rimas`.
+- La lista de palabras del español (RLA-ES) se usa bajo MPL 1.1.
 - Falta probar la grabación con micrófono y parlantes reales, y en Firefox, Safari y un celular.
 
 ## Cómo trabajar
