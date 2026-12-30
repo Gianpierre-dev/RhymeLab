@@ -101,6 +101,12 @@ describe('borrar un objeto', () => {
       `el almacenamiento no pudo borrar un objeto: respondió ${estado}`,
     );
   });
+
+  it('descarta el cuerpo de un error para no retener la conexión', async () => {
+    const conCuerpo = new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 });
+    await expect(crear(() => conCuerpo).s3.borrar(CLAVE)).rejects.toThrow('respondió 403');
+    expect(conCuerpo.bodyUsed).toBe(true);
+  });
 });
 
 it('un fallo de red no arrastra la URL, la clave del objeto ni las credenciales', async () => {

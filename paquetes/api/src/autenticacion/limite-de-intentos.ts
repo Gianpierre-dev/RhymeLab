@@ -30,6 +30,11 @@ export function limitesDeSubidas(usuarioId: string): Limite[] {
   return [{ clave: `subidas:usuario:${usuarioId}`, maximo: 120, ventana: 60 * MINUTO }];
 }
 
+/** Confirmaciones de subida: cada una consulta el almacenamiento, así que también se acotan. */
+export function limitesDeConfirmaciones(usuarioId: string): Limite[] {
+  return [{ clave: `confirmaciones:usuario:${usuarioId}`, maximo: 300, ventana: 15 * MINUTO }];
+}
+
 /** URL para descargar archivos: un dispositivo nuevo pide muchas seguidas. */
 export function limitesDeDescargas(usuarioId: string): Limite[] {
   return [{ clave: `descargas:usuario:${usuarioId}`, maximo: 300, ventana: 15 * MINUTO }];

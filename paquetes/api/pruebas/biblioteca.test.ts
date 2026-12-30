@@ -433,6 +433,12 @@ describe('límite de uso', () => {
     for (let i = 0; i < 301; i++) estados.push((await descargar(randomUUID())).status);
     expect(estados).toEqual([...Array<number>(300).fill(404), 429]);
   });
+
+  it('frena quien confirma subidas sin parar', async () => {
+    const estados: number[] = [];
+    for (let i = 0; i < 301; i++) estados.push((await confirmar(ana, randomUUID())).status);
+    expect(estados).toEqual([...Array<number>(300).fill(404), 429]);
+  });
 });
 
 describe('sin almacenamiento configurado', () => {

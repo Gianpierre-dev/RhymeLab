@@ -50,7 +50,10 @@ export function crearAlmacenamientoS3(
     try {
       // Sin comprimir: una respuesta comprimida puede llegar sin el tamaño del objeto.
       const headers = { 'accept-encoding': 'identity' };
-      return await pedir(url, { method: metodo, headers, redirect: 'manual', signal });
+      const respuesta = await pedir(url, { method: metodo, headers, redirect: 'manual', signal });
+      // Solo interesan el estado y las cabeceras: un cuerpo de error sin leer retiene su conexión.
+      await respuesta.body?.cancel();
+      return respuesta;
     } catch (error) {
       throw new ErrorDeAlmacenamiento(operacion, motivoDe(error));
     }

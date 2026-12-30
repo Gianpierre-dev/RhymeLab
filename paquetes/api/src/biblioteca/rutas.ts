@@ -8,6 +8,7 @@ import { Hono, type Context } from 'hono';
 import type { Dependencias } from '../aplicacion';
 import {
   ControlDeIntentos,
+  limitesDeConfirmaciones,
   limitesDeDescargas,
   limitesDeSubidas,
 } from '../autenticacion/limite-de-intentos';
@@ -45,7 +46,10 @@ export function crearRutasDeBiblioteca({ bd, reloj, almacenamiento }: Dependenci
       return c.json(respuesta satisfies RespuestaDeSubida, 201);
     })
     .post('/subidas/:id/confirmacion', async (c) => {
-      const respuesta = await confirmarSubida(contextoDe(c), exigirIdDeRuta(c.req.param('id')));
+      const contexto = contextoDe(c);
+      const id = exigirIdDeRuta(c.req.param('id'));
+      await intentos.exigir(limitesDeConfirmaciones(c.var.usuario.id));
+      const respuesta = await confirmarSubida(contexto, id);
       return c.json(respuesta satisfies RespuestaDeConfirmacion);
     })
     .get('/archivos/:id/descarga', async (c) => {
