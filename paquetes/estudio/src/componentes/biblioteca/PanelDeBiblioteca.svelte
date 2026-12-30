@@ -90,7 +90,7 @@
 
   function borrarLibreta(libreta: ResumenDeLibreta) {
     const cantidad = letrasDe(libreta).length;
-    const letras = cantidad === 1 ? 'su letra' : `sus ${cantidad} letras`;
+    const letras = cantidad === 1 ? 'su letra, con sus tomas' : `sus ${cantidad} letras, con sus tomas`;
     pedir({
       tipo: 'borrado',
       titulo: 'Borrar libreta',
@@ -108,7 +108,8 @@
       tipo: 'borrado',
       titulo: 'Borrar letra',
       descripcion: `Vas a borrar «${letra.titulo}».`,
-      consecuencia: 'Se borrará con sus rimas manuales y sus acentos. No se puede deshacer.',
+      consecuencia:
+        'Se borrará con sus rimas manuales, sus acentos y sus tomas. No se puede deshacer.',
       accion: 'Borrar letra',
       alAceptar: () => copia.borrarLetra(letra.id),
     });

@@ -1,8 +1,14 @@
+export { clicsDeEntrada, entradaDeVoz, estimarLatencia, inicioDeCompasEn } from './alineacion';
+export type { Captura, ClicDeEntrada, EntradaDeVoz } from './alineacion';
+export { compasTranscurrido, lineaActiva } from './barra-activa';
+export type { CompasSonando } from './barra-activa';
 export type { Compas, Figura } from './compas';
 export { detectarTempo } from './deteccion-de-tempo';
 export type { DeteccionDeTempo } from './deteccion-de-tempo';
 export { crearLoop, posicionEnLoop, regionDeLoop } from './loop';
 export type { Loop, PosicionEnLoop, RegionDeLoop } from './loop';
+export { mezclar } from './mezcla';
+export type { DefinicionDeMezcla } from './mezcla';
 export { patronDeBeat } from './patron';
 export type { GolpeDePatron, Instrumento } from './patron';
 export { calcularPicos } from './picos';
@@ -40,3 +46,4 @@ export {
   VELOCIDAD_MAXIMA,
   VELOCIDAD_MINIMA,
 } from './velocidad';
+export { codificarWav } from './wav';

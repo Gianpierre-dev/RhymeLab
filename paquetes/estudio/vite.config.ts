@@ -4,4 +4,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
+  // Un AudioWorklet solo admite módulos.
+  worker: { format: 'es' },
 });

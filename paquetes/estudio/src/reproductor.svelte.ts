@@ -40,6 +40,14 @@ export interface RelojCompartido {
   suscribir(oyente: OyenteDeRitmo): () => void;
 }
 
+/** Cómo empezar a sonar. Por defecto, cuanto antes y desde el cabezal. */
+export interface Arranque {
+  /** Punto de la pista, en segundos. */
+  readonly desde?: number;
+  /** Segundos de silencio antes de empezar. */
+  readonly espera?: number;
+}
+
 /** Se entera de lo que hay que guardar de la pista. */
 export interface OyenteDePista {
   alCargar(archivo: File, rejilla: RejillaDePista): void;
@@ -96,8 +104,13 @@ export class Reproductor {
   }
 
   /** Todo lo que suena en el reproductor, antes de salir a los parlantes. */
-  get salida(): AudioNode {
+  get salida(): GainNode {
     return this.#motor.salida;
+  }
+
+  /** El audio de la pista cargada, sin velocidad ni tono; `null` con el beat sintetizado. */
+  get audioDePista(): AudioBuffer | null {
+    return this.#motor.pista;
   }
 
   /** Lo que se oye en este momento o, en reposo, el punto donde está el cabezal. */
@@ -107,18 +120,22 @@ export class Reproductor {
     return { ...posicionEn(this.rejilla, this.cabezal), tiempoDePista: this.cabezal, vueltas: 0 };
   }
 
-  async reproducir(): Promise<void> {
-    if (this.sonando || this.#activando || this.cargandoPista) return;
+  /** Devuelve el instante del reloj de audio en que empieza; `null` si no se pudo. */
+  async reproducir({ desde, espera = 0 }: Arranque = {}): Promise<number | null> {
+    if (this.sonando || this.#activando || this.cargandoPista) return null;
     this.#activando = true;
     this.error = '';
     try {
       await this.#motor.activar();
       if (this.#faltaEstirador()) await this.#prepararEstirador();
       if (this.#duracion !== null && this.cabezal >= this.#duracion) this.cabezal = 0;
-      this.#sonarDesde(this.cabezal, this.#proximoInstante());
+      const instante = this.#proximoInstante() + espera;
+      this.#sonarDesde(desde ?? this.cabezal, instante);
       this.sonando = true;
+      return instante;
     } catch (error) {
       this.#fallar('No se pudo iniciar el audio. Revisa la salida de sonido.', error);
+      return null;
     } finally {
       this.#activando = false;
     }

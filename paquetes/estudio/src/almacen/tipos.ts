@@ -1,5 +1,7 @@
 import type { Cambio, DatosDeAjuste, DatosDeLetra, DatosDeLibreta } from '@rhymelab/contratos';
 import type { Compas } from '@rhymelab/ritmo';
+import type { PreferenciasDeGrabacion } from '../logica/preferencias-de-grabacion';
+import type { AjustesDeRitmo } from '../logica/transporte';
 import type { Vista } from '../logica/vista';
 
 /** Lo que fija la rejilla de una pista. */
@@ -42,14 +44,38 @@ export interface DatosDeSesion {
   readonly estimulos: readonly string[];
 }
 
+/** Sobre qué se grabó una toma, para volver a oírla en las mismas condiciones. */
+export interface BeatDeToma {
+  /** `null` si fue el beat sintetizado. */
+  readonly pista: { readonly nombre: string; readonly duracion: number } | null;
+  readonly ajustes: AjustesDeRitmo;
+}
+
+export interface DatosDeToma {
+  readonly letraId: string;
+  /** WAV mono. Su primera muestra se capturó en el instante en que empezó el beat. */
+  readonly audio: Blob;
+  readonly duracionSegundos: number;
+  /** Segundos de la pista donde empezó el beat. */
+  readonly inicioDePista: number;
+  /** Segundos que llega tarde la voz respecto al beat; se descuentan al escucharla. */
+  readonly latencia: number;
+  /** Compases que esperó la letra. */
+  readonly desfase: number;
+  readonly beat: BeatDeToma;
+  /** Fecha ISO. */
+  readonly grabadaEn: string;
+}
+
 export interface DatosPorRecurso {
   readonly libretas: DatosDeLibreta;
   readonly letras: DatosDeLetra;
   readonly ajustes: DatosDeAjuste;
   readonly pistas: DatosDePista;
   readonly sesiones: DatosDeSesion;
+  readonly tomas: DatosDeToma;
 }
-/** Los tres primeros ya se sincronizan con la API; `pistas` y `sesiones` esperan su ruta. */
+/** Los tres primeros ya se sincronizan con la API; los demás esperan su ruta. */
 export type RecursoLocal = keyof DatosPorRecurso;
 
 export interface RegistroLocal<TDatos> {
@@ -85,6 +111,7 @@ export interface EstadoDelDispositivo {
   readonly letraAbierta?: string;
   readonly pistaAbierta?: string;
   readonly vista?: Vista;
+  readonly grabacion?: PreferenciasDeGrabacion;
 }
 
 /**
@@ -111,6 +138,7 @@ export interface Almacen {
   readonly ajustes: Coleccion<DatosDeAjuste>;
   readonly pistas: Coleccion<DatosDePista>;
   readonly sesiones: Coleccion<DatosDeSesion>;
+  readonly tomas: Coleccion<DatosDeToma>;
   readonly cambios: ColaDeCambios;
   /** Nunca se guardó una libreta, ni siquiera una ya eliminada. */
   estaPorEstrenar(): Promise<boolean>;

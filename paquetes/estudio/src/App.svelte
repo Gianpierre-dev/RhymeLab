@@ -22,6 +22,7 @@
   let beatAbierto = $state(false);
   let bibliotecaAbierta = $state(false);
   let entrenadorAbierto = $state(false);
+  let grabacionAbierta = $state(false);
 
   const hayLetra = $derived(copia.fase === 'sinCopia' || copia.idAbierta !== null);
 
@@ -44,9 +45,29 @@
     return panel.default;
   }
 
+  async function cargarGrabacion() {
+    const [{ enlazarReproductor }, { grabadorDe }, vista] = await Promise.all([
+      import('./reproductor-guardado'),
+      import('./grabacion/grabador.svelte'),
+      import('./componentes/grabacion/VistaDeGrabacion.svelte'),
+    ]);
+    await enlazarReproductor(copia);
+    return { VistaDeGrabacion: vista.default, grabador: await grabadorDe(copia) };
+  }
+
+  /** Entrenar y grabar mandan sobre el mismo beat: van de a uno. */
   function alternarEntrenador() {
     entrenadorAbierto = !entrenadorAbierto;
-    if (entrenadorAbierto) bibliotecaAbierta = false;
+    if (!entrenadorAbierto) return;
+    bibliotecaAbierta = false;
+    grabacionAbierta = false;
+  }
+
+  function alternarGrabacion() {
+    grabacionAbierta = !grabacionAbierta;
+    if (!grabacionAbierta) return;
+    entrenadorAbierto = false;
+    mostrarEditor();
   }
 
   /** En pantallas angostas la lista tapa el editor: se cierra al elegir. */
@@ -82,8 +103,10 @@
     {idDeBiblioteca}
     {bibliotecaAbierta}
     {entrenadorAbierto}
+    {grabacionAbierta}
     alAlternarBiblioteca={() => (bibliotecaAbierta = !bibliotecaAbierta)}
     alAlternarEntrenador={alternarEntrenador}
+    alAlternarGrabacion={alternarGrabacion}
   />
   <Controles {estudio} id={idDeControles} abierto={controlesAbiertos} />
   <!-- En pantallas angostas, la lista de letras y el entrenador ocupan el lugar del editor. -->
@@ -99,17 +122,31 @@
     <main
       class={['flex min-h-0 min-w-0 flex-1 flex-col', bibliotecaAbierta && 'max-lg:hidden']}
     >
-      <h1 class="sr-only">Editor de barras</h1>
+      <h1 class="sr-only">{grabacionAbierta ? 'Grabación' : 'Editor de barras'}</h1>
       {#if hayLetra}
-        <Editor {estudio} />
-        <BarraDeEstado {estudio} />
+        {#if grabacionAbierta}
+          {#await cargarGrabacion()}
+            {@render avisoDeCarga('Cargando la grabación')}
+          {:then { VistaDeGrabacion, grabador }}
+            <VistaDeGrabacion {copia} {estudio} {grabador} />
+          {:catch}
+            {@render avisoDeFallo(
+              'No se pudo cargar la grabación. Revisa tu conexión y ábrela de nuevo.',
+            )}
+          {/await}
+        {/if}
+        <!-- El editor sigue montado: es quien analiza la letra que se ve al grabar. -->
+        <div class={grabacionAbierta ? 'hidden' : 'contents'}>
+          <Editor {estudio} />
+          <BarraDeEstado {estudio} />
+        </div>
       {:else if copia.fase === 'lista'}
         <SinLetra alVerLetras={() => (bibliotecaAbierta = true)} />
       {:else}
         <p class="p-4 text-sm text-tenue">Abriendo tus letras</p>
       {/if}
     </main>
-    {#if hayLetra}
+    {#if hayLetra && !grabacionAbierta}
       <div class={['contents', bibliotecaAbierta && 'max-lg:hidden']}>
         <PanelDePalabra {estudio} />
       </div>

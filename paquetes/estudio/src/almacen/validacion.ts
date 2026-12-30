@@ -3,12 +3,15 @@ import {
   esquemaDatosDeLetra,
   esquemaDatosDeLibreta,
 } from '@rhymelab/contratos';
-import { crearRejilla } from '@rhymelab/ritmo';
+import { crearLoop, crearRejilla, crearReproduccion } from '@rhymelab/ritmo';
+import { rejillaDe, type AjustesDeRitmo } from '../logica/transporte';
 import {
   MODOS_DE_ENTRENAMIENTO,
   UNIDADES_DE_CAMBIO,
+  type BeatDeToma,
   type DatosDePista,
   type DatosDeSesion,
+  type DatosDeToma,
   type DatosPorRecurso,
   type RecursoLocal,
 } from './tipos';
@@ -78,10 +81,48 @@ function esSesion(valor: unknown): valor is DatosDeSesion {
   );
 }
 
+function esBeatDeToma(valor: unknown): valor is BeatDeToma {
+  if (!esObjeto(valor) || !esObjeto(valor.ajustes) || !esObjeto(valor.ajustes.compas)) return false;
+  const { pista } = valor;
+  const pistaValida =
+    pista === null ||
+    (esObjeto(pista) && typeof pista.nombre === 'string' && Number.isFinite(pista.duracion));
+  if (!pistaValida || !Number.isFinite(valor.ajustes.tono)) return false;
+  try {
+    // Lo mismo que hará el reproductor al volver a ponerlo.
+    const ajustes = valor.ajustes as unknown as AjustesDeRitmo;
+    crearReproduccion({
+      rejilla: rejillaDe(ajustes, true),
+      origen: { reproduccion: 0, pista: 0 },
+      velocidad: ajustes.velocidad,
+      loop: crearLoop(ajustes.loop),
+    });
+    return typeof ajustes.loopActivo === 'boolean';
+  } catch {
+    return false;
+  }
+}
+
+function esToma(valor: unknown): valor is DatosDeToma {
+  if (!esObjeto(valor) || !(valor.audio instanceof Blob)) return false;
+  const { letraId, duracionSegundos, inicioDePista, latencia, desfase, beat, grabadaEn } = valor;
+  return (
+    typeof letraId === 'string' &&
+    Number.isFinite(duracionSegundos) &&
+    Number(duracionSegundos) > 0 &&
+    Number.isFinite(inicioDePista) &&
+    Number.isFinite(latencia) &&
+    Number.isInteger(desfase) &&
+    esBeatDeToma(beat) &&
+    esFecha(grabadaEn)
+  );
+}
+
 export const VALIDADORES: { readonly [R in RecursoLocal]: Validador<DatosPorRecurso[R]> } = {
   libretas: conEsquema(esquemaDatosDeLibreta),
   letras: conEsquema(esquemaDatosDeLetra),
   ajustes: conEsquema(esquemaDatosDeAjuste),
   pistas: conComprobacion(esPista, 'La pista guardada no es válida.'),
   sesiones: conComprobacion(esSesion, 'La sesión guardada no es válida.'),
+  tomas: conComprobacion(esToma, 'La toma guardada no es válida.'),
 };

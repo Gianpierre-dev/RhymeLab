@@ -126,11 +126,12 @@ class ColeccionLocal<R extends RecursoLocal> implements Coleccion<DatosPorRecurs
   }
 
   async borrar(id: string): Promise<void> {
-    await this.#escribiendo(['letras'], async (transaccion) => {
+    await this.#escribiendo(['letras', 'tomas'], async (transaccion) => {
       const previa = await leerFila(transaccion, this.#recurso, id);
       if (previa === undefined || previa.eliminado) return;
       await escribir(transaccion, this.#recurso, id, previa);
       if (this.#recurso === 'libretas') await borrarLetrasDe(transaccion, id);
+      if (this.#recurso === 'letras') await borrarTomasDe(transaccion, id);
     });
   }
 
@@ -163,7 +164,17 @@ async function borrarLetrasDe(transaccion: IDBTransaction, libretaId: string): P
   const letras = await esperar(
     transaccion.objectStore('letras').index('porLibreta').getAll(libretaId) as IDBRequest<Fila[]>,
   );
-  for (const letra of letras) await escribir(transaccion, 'letras', letra.id, letra);
+  for (const letra of letras) {
+    await escribir(transaccion, 'letras', letra.id, letra);
+    await borrarTomasDe(transaccion, letra.id);
+  }
+}
+
+async function borrarTomasDe(transaccion: IDBTransaction, letraId: string): Promise<void> {
+  const tomas = await esperar(
+    transaccion.objectStore('tomas').index('porLetra').getAll(letraId) as IDBRequest<Fila[]>,
+  );
+  for (const toma of tomas) await escribir(transaccion, 'tomas', toma.id, toma);
 }
 
 /** Congela lo que hay ahora en el registro. `undefined` si está dañado: el servidor lo rechazaría. */
@@ -236,6 +247,7 @@ class AlmacenIndexedDb implements Almacen {
   readonly ajustes;
   readonly pistas;
   readonly sesiones;
+  readonly tomas;
   readonly cambios: ColaDeCambios;
   readonly #base: IDBDatabase;
 
@@ -246,6 +258,7 @@ class AlmacenIndexedDb implements Almacen {
     this.ajustes = new ColeccionLocal(base, 'ajustes', alEncontrarDano);
     this.pistas = new ColeccionLocal(base, 'pistas', alEncontrarDano);
     this.sesiones = new ColeccionLocal(base, 'sesiones', alEncontrarDano);
+    this.tomas = new ColeccionLocal(base, 'tomas', alEncontrarDano);
     this.cambios = new ColaLocal(base);
   }
 

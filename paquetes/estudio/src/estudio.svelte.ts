@@ -88,6 +88,7 @@ export class Estudio {
 
   #estado: EditorState = $state.raw<EditorState>(this.#crearEstado('', SIN_CORRECCIONES));
 
+  readonly texto = $derived(this.#estado.doc.toString());
   readonly analizada = $derived(this.#estado.field(campoAnalisis));
   readonly correcciones = $derived(this.#estado.field(campoCorrecciones));
   readonly fragmentos = $derived(fragmentosElegidos(this.#estado));

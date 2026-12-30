@@ -9,7 +9,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { abrirAlmacen } from '../src/almacen/almacen-indexeddb';
 import { abrirBase, MIGRACIONES } from '../src/almacen/base';
-import type { Almacen, DatosDePista, DatosDeSesion } from '../src/almacen/tipos';
+import type { Almacen, DatosDePista, DatosDeSesion, DatosDeToma } from '../src/almacen/tipos';
+import { AJUSTES_DE_RITMO_INICIALES } from '../src/logica/transporte';
 
 const LIBRETA_ID = '11111111-1111-4111-8111-111111111111';
 const OTRA_LIBRETA_ID = '22222222-2222-4222-8222-222222222222';
@@ -57,6 +58,22 @@ const PISTA: DatosDePista = {
   bpm: 93.5,
   compas: { pulsos: 6, figura: 8 },
   primerTiempo: 0.37,
+};
+
+const TOMA_ID = '77777777-7777-4777-8777-777777777777';
+const OTRA_TOMA_ID = '88888888-8888-4888-8888-888888888888';
+const TOMA: DatosDeToma = {
+  letraId: LETRA_ID,
+  audio: new Blob([new Uint8Array([82, 73, 70, 70])], { type: 'audio/wav' }),
+  duracionSegundos: 12.5,
+  inicioDePista: 0.37,
+  latencia: 0.042,
+  desfase: -1,
+  beat: {
+    pista: { nombre: 'beat.wav', duracion: 120 },
+    ajustes: { ...AJUSTES_DE_RITMO_INICIALES, bpm: 93.5, velocidad: 0.8, tono: -2 },
+  },
+  grabadaEn: '2026-12-29T10:00:00.000Z',
 };
 
 let nombre = '';
@@ -114,6 +131,20 @@ describe('ida y vuelta', () => {
     });
     expect(datos?.archivo.type).toBe('audio/wav');
     expect([...new Uint8Array((await datos?.archivo.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
+  });
+
+  it('una toma conserva su audio y en qué condiciones se grabó', async () => {
+    await almacen.tomas.guardar(TOMA_ID, TOMA);
+    almacen.cerrar();
+    almacen = await abrir();
+    const registro = await almacen.tomas.leer(TOMA_ID);
+    expect(registro).toMatchObject({ version: 0, pendiente: true });
+    const { audio, ...datos } = registro?.datos ?? TOMA;
+    const { audio: original, ...esperados } = TOMA;
+    expect(datos).toEqual(esperados);
+    expect(audio.type).toBe('audio/wav');
+    expect(await audio.arrayBuffer()).toEqual(await original.arrayBuffer());
+    expect((await almacen.cambios.tomar('tomas')).map(({ id }) => id)).toEqual([TOMA_ID]);
   });
 
   it('lo que no existe se lee como undefined', async () => {
@@ -277,6 +308,23 @@ describe('borrado lógico', () => {
     ]);
   });
 
+  it('borrar una letra borra sus tomas, con su audio, y ninguna otra', async () => {
+    await almacen.letras.guardar(LETRA_ID, LETRA);
+    await almacen.tomas.guardar(TOMA_ID, TOMA);
+    await almacen.tomas.guardar(OTRA_TOMA_ID, { ...TOMA, letraId: OTRA_LETRA_ID });
+    await almacen.letras.borrar(LETRA_ID);
+    expect((await almacen.tomas.listar()).map(({ id }) => id)).toEqual([OTRA_TOMA_ID]);
+    expect(await leerCrudo('tomas', TOMA_ID)).not.toHaveProperty('datos');
+  });
+
+  it('borrar una libreta borra también las tomas de sus letras', async () => {
+    await almacen.libretas.guardar(LIBRETA_ID, LIBRETA);
+    await almacen.letras.guardar(LETRA_ID, LETRA);
+    await almacen.tomas.guardar(TOMA_ID, TOMA);
+    await almacen.libretas.borrar(LIBRETA_ID);
+    expect(await almacen.tomas.listar()).toEqual([]);
+  });
+
   it('borrar lo que no existe no anota nada', async () => {
     await almacen.letras.borrar(LETRA_ID);
     expect(await almacen.cambios.tomar('letras')).toEqual([]);
@@ -342,6 +390,14 @@ describe('registro dañado', () => {
     ['sesiones', { ...SESION, modo: 'otro' }],
     ['sesiones', { ...SESION, intervalo: { unidad: 'compases', cada: 0 } }],
     ['sesiones', { ...SESION, estimulos: [1] }],
+    ['tomas', { ...TOMA, audio: 'no es un archivo' }],
+    ['tomas', { ...TOMA, latencia: Number.NaN }],
+    ['tomas', { ...TOMA, desfase: 0.5 }],
+    ['tomas', { ...TOMA, duracionSegundos: 0 }],
+    ['tomas', { ...TOMA, grabadaEn: 'ayer' }],
+    ['tomas', { ...TOMA, beat: { ...TOMA.beat, pista: { nombre: 1, duracion: 2 } } }],
+    ['tomas', { ...TOMA, beat: { ...TOMA.beat, ajustes: { ...TOMA.beat.ajustes, bpm: 0 } } }],
+    ['tomas', { ...TOMA, beat: { ...TOMA.beat, ajustes: { ...TOMA.beat.ajustes, velocidad: 9 } } }],
     ['letras', undefined],
   ] as const)('en %s se omite, se avisa y no afecta a los demás', async (recurso, datos) => {
     await escribirCrudo(recurso, { ...marcas, id: 'roto', datos });
@@ -379,14 +435,14 @@ describe('migración de esquema', () => {
 
     const primeras = MIGRACIONES.map((migrar) => vi.fn(migrar));
     const nueva = vi.fn((base: IDBDatabase, transaccion: IDBTransaction) => {
-      base.createObjectStore('tomas', { keyPath: 'id' });
+      base.createObjectStore('futura', { keyPath: 'id' });
       transaccion.objectStore('letras').createIndex('porTitulo', 'datos.titulo');
     });
     const base = await abrirBase(nombre, [...primeras, nueva]);
     expect(primeras.every((migrar) => migrar.mock.calls.length === 0)).toBe(true);
     expect(nueva).toHaveBeenCalledTimes(1);
     expect(base.version).toBe(MIGRACIONES.length + 1);
-    expect([...base.objectStoreNames]).toContain('tomas');
+    expect([...base.objectStoreNames]).toContain('futura');
 
     const peticion = base
       .transaction('letras')
@@ -396,6 +452,41 @@ describe('migración de esquema', () => {
     await new Promise((cumplir) => (peticion.onsuccess = cumplir));
     expect(peticion.result).toMatchObject({ id: LETRA_ID, datos: LETRA });
     base.close();
+  });
+
+  it('una base de antes de las tomas las admite sin perder lo que tenía', async () => {
+    const vieja = crypto.randomUUID();
+    const anterior = await abrirBase(vieja, MIGRACIONES.slice(0, 1));
+    const marcas = { version: 3, pendiente: true, eliminado: false, actualizadoEn: SESION.iniciadaEn };
+    const filas = [
+      ['libretas', { ...marcas, id: LIBRETA_ID, datos: LIBRETA }],
+      ['letras', { ...marcas, id: LETRA_ID, datos: LETRA }],
+      ['pistas', { ...marcas, id: PISTA_ID, datos: PISTA }],
+      ['sesiones', { ...marcas, id: SESION_ID, datos: SESION }],
+      ['cambios', { idCambio: 'uno', recurso: 'letras', id: LETRA_ID, envio: null }],
+    ] as const;
+    const transaccion = anterior.transaction([...filas.map(([tienda]) => tienda), 'dispositivo'], 'readwrite');
+    for (const [tienda, fila] of filas) transaccion.objectStore(tienda).put(fila);
+    transaccion.objectStore('dispositivo').put({ letraAbierta: LETRA_ID }, 'estado');
+    await new Promise((cumplir) => (transaccion.oncomplete = cumplir));
+    anterior.close();
+
+    const actual = await abrirBase(vieja);
+    expect([...actual.objectStoreNames]).toContain('tomas');
+    actual.close();
+
+    const migrado = await abrirAlmacen({ nombre: vieja, alEncontrarDano });
+    expect(await migrado.libretas.leer(LIBRETA_ID)).toMatchObject({ version: 3, datos: LIBRETA });
+    expect(await migrado.letras.leer(LETRA_ID)).toMatchObject({ version: 3, datos: LETRA });
+    expect(await migrado.sesiones.leer(SESION_ID)).toMatchObject({ version: 3, datos: SESION });
+    const pista = (await migrado.pistas.leer(PISTA_ID))?.datos;
+    expect(pista).toMatchObject({ nombre: PISTA.nombre, bpm: PISTA.bpm });
+    expect([...new Uint8Array((await pista?.archivo.arrayBuffer()) ?? [])]).toEqual([1, 2, 3, 250]);
+    expect((await migrado.cambios.tomar('letras')).map(({ idCambio }) => idCambio)).toEqual(['uno']);
+    expect(await migrado.leerDispositivo()).toEqual({ letraAbierta: LETRA_ID });
+    await migrado.tomas.guardar(TOMA_ID, TOMA);
+    expect(await migrado.tomas.listar()).toHaveLength(1);
+    migrado.cerrar();
   });
 
   it('una base nueva pasa por todas las migraciones en orden', async () => {

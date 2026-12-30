@@ -24,7 +24,7 @@ interface CambioDeEstirado {
 }
 
 interface ModuloDeEstirado {
-  readonly default: ((contexto: AudioContext) => Promise<NodoDeEstirado>) & { moduleUrl?: string };
+  readonly default: ((contexto: BaseAudioContext) => Promise<NodoDeEstirado>) & { moduleUrl?: string };
 }
 
 const CANALES = 2;
@@ -40,7 +40,7 @@ export class VozEstirada implements OyenteDeRitmo {
     this.latencia = latencia;
   }
 
-  static async crear(contexto: AudioContext, destino: AudioNode): Promise<VozEstirada> {
+  static async crear(contexto: BaseAudioContext, destino: AudioNode): Promise<VozEstirada> {
     // El mismo archivo sirve en la página y en el AudioWorklet. No puede pasar por el
     // empaquetador: arma su código a partir de su propio texto, que se rompe al minificar.
     const { default: crearNodo } = (await import(

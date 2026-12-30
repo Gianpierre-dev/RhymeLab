@@ -7,8 +7,10 @@
     idDeBiblioteca: string;
     bibliotecaAbierta: boolean;
     entrenadorAbierto: boolean;
+    grabacionAbierta: boolean;
     alAlternarBiblioteca: () => void;
     alAlternarEntrenador: () => void;
+    alAlternarGrabacion: () => void;
   }
 
   const {
@@ -16,12 +18,17 @@
     idDeBiblioteca,
     bibliotecaAbierta,
     entrenadorAbierto,
+    grabacionAbierta,
     alAlternarBiblioteca,
     alAlternarEntrenador,
+    alAlternarGrabacion,
   }: Props = $props();
 </script>
 
-<div class="flex items-center gap-3 border-b border-borde bg-panel px-3 py-2 sm:px-4">
+<!-- En el celular, el título y el guardado van en su propia línea, sobre los botones. -->
+<div
+  class="flex items-center gap-x-3 gap-y-2 border-b border-borde bg-panel px-3 py-2 max-sm:flex-wrap sm:px-4"
+>
   <button
     type="button"
     class={['boton shrink-0', bibliotecaAbierta && 'boton-principal']}
@@ -32,13 +39,13 @@
   >
     Letras
   </button>
-  <p class="mr-auto min-w-0 truncate text-sm">
+  <p class="mr-auto min-w-0 truncate text-sm max-sm:order-first max-sm:basis-[70%]">
     {#if copia.letraAbierta}
       <span class="text-tenue max-sm:hidden">{copia.libretaAbierta?.nombre} /</span>
       {copia.letraAbierta.titulo}
     {/if}
   </p>
-  <EstadoDeGuardado {copia} />
+  <div class="shrink-0 max-sm:order-first"><EstadoDeGuardado {copia} /></div>
   <button
     type="button"
     class={['boton shrink-0', entrenadorAbierto && 'boton-principal']}
@@ -46,6 +53,15 @@
     onclick={alAlternarEntrenador}
   >
     Entrenar
+  </button>
+  <button
+    type="button"
+    class={['boton shrink-0', grabacionAbierta && 'boton-principal']}
+    aria-expanded={grabacionAbierta}
+    disabled={copia.fase === 'abriendo' || (copia.fase === 'lista' && copia.idAbierta === null)}
+    onclick={alAlternarGrabacion}
+  >
+    Grabación
   </button>
 </div>
 

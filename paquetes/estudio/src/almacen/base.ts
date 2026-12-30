@@ -15,6 +15,9 @@ export const MIGRACIONES: readonly Migracion[] = [
     cambios.createIndex('porRegistro', ['recurso', 'id']);
     base.createObjectStore('dispositivo');
   },
+  (base) => {
+    base.createObjectStore('tomas', { keyPath: 'id' }).createIndex('porLetra', 'datos.letraId');
+  },
 ];
 
 const falloDe = (error: DOMException | null, mensaje: string) => error ?? new Error(mensaje);

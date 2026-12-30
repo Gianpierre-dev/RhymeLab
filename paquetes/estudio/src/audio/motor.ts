@@ -84,6 +84,10 @@ export class MotorDeAudio implements Voz {
     return this.contexto.decodeAudioData(datos);
   }
 
+  get pista(): AudioBuffer | null {
+    return this.#pista;
+  }
+
   /** Con `null` vuelve el beat sintetizado. */
   usarPista(pista: AudioBuffer | null): void {
     this.#pista = pista;
