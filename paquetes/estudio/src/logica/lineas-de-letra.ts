@@ -1,5 +1,10 @@
-import type { AnalisisLetra } from '@rhymelab/motor';
-import { construirMarcas, type MarcaDeRima } from './marcas';
+import type { AnalisisLetra, Rango } from '@rhymelab/motor';
+import {
+  construirMarcas,
+  construirMarcasDeEco,
+  type MarcaDeEco,
+  type MarcaDeRima,
+} from './marcas';
 import { filasDelMargen, type FilaDelMargen } from './margen';
 import type { Vista } from './vista';
 
@@ -7,6 +12,8 @@ export interface FragmentoDeLinea {
   readonly texto: string;
   /** `null` si no rima o su rima está oculta. */
   readonly marca: MarcaDeRima | null;
+  /** `null` si no forma parte de un eco de consonantes. */
+  readonly eco: MarcaDeEco | null;
 }
 
 export interface LineaDeLetra {
@@ -15,24 +22,30 @@ export interface LineaDeLetra {
   readonly fragmentos: readonly FragmentoDeLinea[];
 }
 
-/** Corta `[inicio, fin)` en fragmentos pintados y sin pintar. Las marcas van en orden. */
+function dentroDe<T extends Rango>(marcas: readonly T[], inicio: number, fin: number): T[] {
+  return marcas.filter((marca) => marca.inicio >= inicio && marca.fin <= fin);
+}
+
+/**
+ * Corta `[inicio, fin)` donde empieza o termina una marca. Un eco y una rima pueden
+ * solaparse a medias, así que cada fragmento lleva lo que le toca de cada una.
+ */
 function fragmentar(
   texto: string,
   inicio: number,
   fin: number,
-  marcas: readonly MarcaDeRima[],
+  rimas: readonly MarcaDeRima[],
+  ecos: readonly MarcaDeEco[],
 ): FragmentoDeLinea[] {
-  const fragmentos: FragmentoDeLinea[] = [];
-  let desde = inicio;
-  for (const marca of marcas) {
-    if (marca.inicio > desde) {
-      fragmentos.push({ texto: texto.slice(desde, marca.inicio), marca: null });
-    }
-    fragmentos.push({ texto: texto.slice(marca.inicio, marca.fin), marca });
-    desde = marca.fin;
-  }
-  if (desde < fin) fragmentos.push({ texto: texto.slice(desde, fin), marca: null });
-  return fragmentos;
+  const bordes = [inicio, fin, ...[...rimas, ...ecos].flatMap((marca) => [marca.inicio, marca.fin])];
+  const cortes = [...new Set(bordes)].sort((uno, otro) => uno - otro);
+  const cubre = (desde: number) => (marca: Rango) => marca.inicio <= desde && desde < marca.fin;
+
+  return cortes.slice(0, -1).map((desde, orden) => ({
+    texto: texto.slice(desde, cortes[orden + 1]),
+    marca: rimas.find(cubre(desde)) ?? null,
+    eco: ecos.find(cubre(desde)) ?? null,
+  }));
 }
 
 /** La letra lista para leer, con el mismo resaltado y el mismo margen que el editor. */
@@ -41,10 +54,17 @@ export function lineasDeLetra(
   analisis: AnalisisLetra,
   vista: Vista,
 ): LineaDeLetra[] {
-  const marcas = construirMarcas(analisis, vista);
+  const rimas = construirMarcas(analisis, vista);
+  const ecos = construirMarcasDeEco(analisis, vista);
   const filas = filasDelMargen(analisis.versos);
-  return analisis.versos.map(({ inicio, fin }, indice) => {
-    const propias = marcas.filter((marca) => marca.inicio >= inicio && marca.fin <= fin);
-    return { fila: filas[indice] ?? null, fragmentos: fragmentar(texto, inicio, fin, propias) };
-  });
+  return analisis.versos.map(({ inicio, fin }, indice) => ({
+    fila: filas[indice] ?? null,
+    fragmentos: fragmentar(
+      texto,
+      inicio,
+      fin,
+      dentroDe(rimas, inicio, fin),
+      dentroDe(ecos, inicio, fin),
+    ),
+  }));
 }

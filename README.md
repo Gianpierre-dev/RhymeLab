@@ -6,7 +6,7 @@ La especificación completa está en `docs/especificacion.md`, el estado del pro
 
 ## Qué hace
 
-- **Editor de barras.** Resalta las rimas mientras escribes (finales, internas y multisilábicas, sin límite de sílabas) y muestra por barra las sílabas gramaticales y las métricas con sinalefas.
+- **Editor de barras.** Resalta las rimas mientras escribes (finales, internas y multisilábicas, sin límite de sílabas) y muestra por barra las sílabas gramaticales y las métricas con sinalefas. También marca los ecos de consonantes entre palabras vecinas (*atravesar* / *tras haber*).
 - **Reproductor de beats.** Carga una pista local, detecta o marca su tempo, dibuja la rejilla de compases en cualquier compás, y permite loops, velocidad y tono independientes. Sin pista, hay un beat sintetizado.
 - **Entrenador de freestyle.** Estímulos que cambian por segundos o por compases, con bancos propios y estadísticas.
 - **Grabación.** Tomas de voz sobre el beat, con la letra pintada y la barra activa siguiendo el compás, y exportación de la mezcla.

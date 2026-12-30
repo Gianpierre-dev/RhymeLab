@@ -1,5 +1,6 @@
 import { crearLectorDeLineas } from './cache-de-versos';
 import type { DiccionarioPronunciacion } from './diccionarios';
+import { detectarEcos } from './ecos';
 import { dividirEnLineas } from './lineas';
 import { PERFILES } from './perfiles';
 import { detectarTramos } from './rimas';
@@ -40,7 +41,13 @@ function ubicarEnTexto({ metrico, origenes }: VersoConOrigenes, desplazamiento: 
       fin: silaba.fin + desplazamiento,
     }),
   );
-  return { silabas, origenes, silabasMetricas: metrico.silabasMetricas };
+  return {
+    silabas,
+    origenes,
+    silabasMetricas: metrico.silabasMetricas,
+    palabras: metrico.palabras,
+    desplazamiento,
+  };
 }
 
 /**
@@ -62,6 +69,7 @@ export function crearAnalizador(): AnalizadorDeLetras {
       alcanceVersos: opciones.alcanceVersos ?? ALCANCE_POR_DEFECTO,
       rimasManuales: opciones.rimasManuales ?? [],
     });
+    const ecos = detectarEcos(versos);
 
     return {
       versos: versos.map(({ silabas, silabasMetricas }, indice) => ({
@@ -72,6 +80,7 @@ export function crearAnalizador(): AnalizadorDeLetras {
         silabasMetricas,
         silabas,
         tramos: tramos[indice] ?? [],
+        ecos: ecos[indice] ?? [],
       })),
     };
   };

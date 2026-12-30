@@ -9,7 +9,7 @@ import {
   type Rango,
 } from '@rhymelab/motor';
 import { SIN_CORRECCIONES, trasladarCorrecciones, type Correcciones } from '../logica/correcciones';
-import { construirMarcas } from '../logica/marcas';
+import { construirMarcas, construirMarcasDeEco } from '../logica/marcas';
 import { filasDelMargen, type FilaDelMargen } from '../logica/margen';
 import { trasladarRangos, unirRangos } from '../logica/rangos';
 import type { Vista } from '../logica/vista';
@@ -88,11 +88,14 @@ export function opcionesVigentes(estado: EditorState): OpcionesAnalisis {
 function decorar(analisis: AnalisisLetra, estado: EditorState): DecorationSet {
   const vista = estado.field(campoConfiguracion)?.vista;
   if (vista === undefined) return Decoration.none;
-  return Decoration.set(
-    construirMarcas(analisis, vista).map(({ inicio, fin, clase, estilo }) =>
-      Decoration.mark({ class: clase, attributes: { style: estilo } }).range(inicio, fin),
-    ),
+  const rimas = construirMarcas(analisis, vista).map(({ inicio, fin, clase, estilo }) =>
+    Decoration.mark({ class: clase, attributes: { style: estilo } }).range(inicio, fin),
   );
+  const ecos = construirMarcasDeEco(analisis, vista).map(({ inicio, fin, clase, titulo }) =>
+    Decoration.mark({ class: clase, attributes: { title: titulo } }).range(inicio, fin),
+  );
+  // Un eco puede solaparse con una rima: juntas hay que ordenarlas.
+  return Decoration.set([...rimas, ...ecos], true);
 }
 
 function analizarEstado(estado: EditorState, analizar: AnalizadorDeLetras): LetraAnalizada {

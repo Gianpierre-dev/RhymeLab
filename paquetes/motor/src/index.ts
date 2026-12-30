@@ -18,6 +18,7 @@ export type { OpcionesVerso } from './verso';
 export type {
   AcentoForzado,
   AnalisisLetra,
+  EcoConsonantico,
   Lectura,
   PalabraAnalizada,
   PerfilFonetico,

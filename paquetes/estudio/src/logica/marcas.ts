@@ -22,6 +22,30 @@ export function decoracionDe(
   return { clase: clases.join(' '), estilo: `--color-rima: var(--color-grupo-${color})` };
 }
 
+/** Un eco de consonantes resaltado. Puede cubrir, o cortar, una marca de rima. */
+export interface MarcaDeEco extends Rango {
+  readonly clase: string;
+  readonly titulo: string;
+}
+
+const TRAZOS_DE_ECO = ['punteado', 'rayado'] as const;
+
+/**
+ * Marcas de los ecos de la letra, en orden. El trazo alterna de un eco al siguiente:
+ * como un eco solo une fragmentos vecinos, alcanza para no confundir dos seguidos.
+ */
+export function construirMarcasDeEco({ versos }: AnalisisLetra, vista: Vista): MarcaDeEco[] {
+  if (!vista.ecos) return [];
+  return versos.flatMap(({ ecos }) =>
+    ecos.map(({ idEco, consonantes, inicio, fin }) => ({
+      inicio,
+      fin,
+      clase: `eco eco-${TRAZOS_DE_ECO[(idEco - 1) % TRAZOS_DE_ECO.length] ?? 'punteado'}`,
+      titulo: `Eco de consonantes: ${consonantes}`,
+    })),
+  );
+}
+
 /** Aspecto de los grupos que se ven con esta vista. Los ocultos no tienen. */
 export function aspectosDeLetra(
   { versos }: AnalisisLetra,

@@ -74,6 +74,19 @@ export interface TramoRima {
   fin: number;
 }
 
+/**
+ * Una palabra, o dos seguidas, que repite casi las mismas consonantes que otro fragmento
+ * cercano, en cualquier orden: «atravesar» / «tras haber».
+ */
+export interface EcoConsonantico {
+  /** Compartido por los fragmentos que se hacen eco; desde 1, por orden de aparición. */
+  idEco: number;
+  /** Consonantes del fragmento, en orden: `t-r-b-s-r`. */
+  consonantes: string;
+  inicio: number;
+  fin: number;
+}
+
 /** Una línea de la letra, también si está vacía. */
 export interface VersoAnalizado {
   /** Número de línea, desde 0. */
@@ -85,6 +98,8 @@ export interface VersoAnalizado {
   silabas: Silaba[];
   /** En orden y sin sílabas en común. */
   tramos: TramoRima[];
+  /** En orden y sin palabras en común. Pueden coincidir con un tramo de rima. */
+  ecos: EcoConsonantico[];
 }
 
 export interface AnalisisLetra {

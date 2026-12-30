@@ -19,9 +19,10 @@
     </span>
   </span>
   <span class="min-w-0 break-words">
-    {#each linea.fragmentos as { texto, marca }, orden (orden)}{#if marca}<span
-          class={marca.clase}
-          style={marca.estilo}>{texto}</span
+    {#each linea.fragmentos as { texto, marca, eco }, orden (orden)}{#if marca || eco}<span
+          class={[marca?.clase, eco?.clase]}
+          style={marca?.estilo}
+          title={eco?.titulo}>{texto}</span
         >{:else}{texto}{/if}{/each}
   </span>
 {:else}

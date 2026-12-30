@@ -22,6 +22,10 @@
     texto: minimo === 1 ? '1 (todas)' : `${minimo}`,
     minimo,
   }));
+  const ECOS = [
+    { valor: 'si', texto: 'Ver' },
+    { valor: 'no', texto: 'Ocultar' },
+  ] as const;
   const PERFILES_FONETICOS = [
     { valor: 'latino', texto: 'Latino' },
     { valor: 'castellano', texto: 'Castellano' },
@@ -68,6 +72,13 @@
     opciones={MINIMOS}
     valor={`${estudio.vista.minimoInternas}`}
     alElegir={elegirMinimo}
+  />
+  <Segmentado
+    etiqueta="Ecos de consonantes"
+    opciones={ECOS}
+    valor={estudio.vista.ecos ? 'si' : 'no'}
+    alElegir={(valor: (typeof ECOS)[number]['valor']) =>
+      (estudio.vista = { ...estudio.vista, ecos: valor === 'si' })}
   />
   <Segmentado
     etiqueta="Perfil fonético"

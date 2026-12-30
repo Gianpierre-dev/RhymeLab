@@ -33,6 +33,8 @@ La especificación completa de las 12 fases está en `docs/especificacion.md`.
 
 - **Fase 12, cierre.** `README.md`, generadores con Bun y verificación independiente de la aplicación: encontró cuatro defectos de pérdida o mezcla de datos locales (borrados remotos y traslado al ingresar), ya corregidos. Detalle en `odd/tasks/api-y-sincronizacion.md`, L11. Suite completa: 2309 tests.
 
+- **Resaltado y ecos (30/12/2026).** Los colores de rima se reparten por cercanía, las rimas de 3 sílabas o más llevan relleno y las finales asonantes de 1 sílaba se ocultan por defecto. El motor detecta además ecos de consonantes (`paquetes/motor/src/ecos.ts`): una palabra, o dos seguidas, que repite al menos 4 consonantes y el 80 % de las del fragmento más largo de otro en el mismo verso o en el vecino, en cualquier orden (*atravesar* / *tras haber*). Se muestran con un trazo neutro bajo el de la rima y se pueden ocultar.
+
 ## En curso
 
 Nada. Las 12 fases están en producción en https://rhymelab-production.up.railway.app (ver «Entorno»).
@@ -54,6 +56,7 @@ Nada. Las 12 fases están en producción en https://rhymelab-production.up.railw
 - Varias palabras ambiguas juntas se leen en español: *real time*, *come to me*.
 - La adaptación del inglés es literal según la tabla: `rock` sale `rak`.
 - El apóstrofo final no se reconoce: *livin'* se lee como *livin*.
+- Los ecos de consonantes solo comparan fragmentos de una o dos palabras, y no detectan la aliteración clásica: una misma consonante repetida al inicio de varias palabras.
 
 ## Entorno
 

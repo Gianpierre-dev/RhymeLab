@@ -108,6 +108,19 @@
   font-weight: 700;
 }
 
+/*
+ * Eco de consonantes. No usa color, que es de las rimas: lleva un trazo neutro por debajo
+ * del subrayado de la rima, para que los dos se lean cuando coinciden.
+ */
+.eco {
+  border-bottom: 2px dotted var(--color-tenue);
+  padding-bottom: 0.2em;
+}
+
+.eco-rayado {
+  border-bottom-style: dashed;
+}
+
 .fragmento-apartado {
   outline: 1px dashed var(--color-texto);
   outline-offset: 1px;

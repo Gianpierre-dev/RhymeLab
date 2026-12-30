@@ -53,10 +53,15 @@ export function datosDePronunciaciones(
 
 export function leerVista(guardada: unknown): Vista {
   if (typeof guardada !== 'object' || guardada === null) return VISTA_INICIAL;
-  const { filtro, minimoInternas } = guardada as Partial<Record<keyof Vista, unknown>>;
+  const { filtro, minimoInternas, ecos } = guardada as Partial<Record<keyof Vista, unknown>>;
   const minimo = MINIMOS_DE_INTERNAS.find((opcion) => opcion === minimoInternas);
   if ((filtro !== 'todas' && filtro !== 'multisilabicas') || minimo === undefined) {
     return VISTA_INICIAL;
   }
-  return { filtro, minimoInternas: minimo };
+  // Las vistas guardadas antes de que existieran los ecos no traen el dato.
+  return {
+    filtro,
+    minimoInternas: minimo,
+    ecos: typeof ecos === 'boolean' ? ecos : VISTA_INICIAL.ecos,
+  };
 }

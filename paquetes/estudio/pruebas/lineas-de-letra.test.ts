@@ -18,7 +18,9 @@ describe('líneas de la letra para leer', () => {
 
   it('pinta los mismos fragmentos y con las mismas marcas que el editor', () => {
     const marcas = construirMarcas(analisis, VISTA_INICIAL);
-    const pintados = lineas.flatMap(({ fragmentos }) => fragmentos.filter(({ marca }) => marca));
+    const pintados = lineas.flatMap(({ fragmentos }) =>
+      fragmentos.filter(({ marca }) => marca).map(({ texto, marca }) => ({ texto, marca })),
+    );
     expect(marcas.length).toBeGreaterThan(0);
     expect(pintados).toEqual(
       marcas.map((marca) => ({ texto: TEXTO.slice(marca.inicio, marca.fin), marca })),

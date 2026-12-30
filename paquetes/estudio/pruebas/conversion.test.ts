@@ -73,7 +73,7 @@ describe('pronunciaciones', () => {
 
 describe('vista', () => {
   it('conserva una vista válida', () => {
-    const vista = { filtro: 'multisilabicas', minimoInternas: 3 };
+    const vista = { filtro: 'multisilabicas', minimoInternas: 3, ecos: false };
     expect(leerVista(vista)).toEqual(vista);
   });
 

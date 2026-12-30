@@ -8,9 +8,11 @@ export interface Vista {
   readonly filtro: 'todas' | 'multisilabicas';
   /** Sílabas de núcleo que necesita una rima interna para mostrarse. */
   readonly minimoInternas: (typeof MINIMOS_DE_INTERNAS)[number];
+  /** Muestra los ecos de consonantes, con un trazo aparte del de las rimas. */
+  readonly ecos: boolean;
 }
 
-export const VISTA_INICIAL: Vista = { filtro: 'todas', minimoInternas: 2 };
+export const VISTA_INICIAL: Vista = { filtro: 'todas', minimoInternas: 2, ecos: true };
 
 const MINIMO_MULTISILABICO = 2;
 
