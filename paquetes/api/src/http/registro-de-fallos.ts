@@ -6,11 +6,14 @@ const LARGO_MAXIMO = 500;
 const LARGO_ANALIZADO = 2_000;
 /** Drizzle agrega los parámetros al final del mensaje: ahí van letras, emails y tokens. */
 const PARAMETROS = /\bparams:[^]*$/i;
-/** Un email tiene como máximo 254 caracteres. */
-const EMAIL = /[^\s"'<>=(]{1,254}@[^\s"'<>)]+/g;
-/** Tokens, firmas, resúmenes de contraseñas e identificadores, si mezclan letras y dígitos. */
+/** Un email tiene como máximo 254 caracteres; en una ruta la arroba llega como `%40`. */
+const EMAIL = /[^\s"'<>=(]{1,254}(?:@|%40)[^\s"'<>)]+/gi;
+/**
+ * Tokens, firmas, resúmenes de contraseñas e identificadores: mezclan letras y
+ * dígitos, o mayúsculas y minúsculas. Una ruta o una frase en minúsculas se conserva.
+ */
 const VALOR_OPACO = /[\w+/=%-]{20,}/g;
-const MEZCLA = /[a-z][^]*\d|\d[^]*[a-z]/i;
+const MEZCLA = /[a-z][^]*\d|\d[^]*[a-z]|[a-z][^]*[A-Z]|[A-Z][^]*[a-z]/;
 /** Comienzo legible de una ruta, como `/api/sincronizacion/letras/`. */
 const INICIO_DE_RUTA = /^(?:\/[a-z-]+)+\//;
 const CONTROL = /\p{Cc}+/gu;
