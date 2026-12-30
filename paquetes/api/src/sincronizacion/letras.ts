@@ -1,6 +1,6 @@
 import { CUOTAS, type DatosDeLetra } from '@rhymelab/contratos';
 import { asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { AccesoDeUsuario } from '../bd/acceso-de-usuario';
+import type { AccesoDeUsuario, Fila } from '../bd/acceso-de-usuario';
 import {
   acentoForzado,
   enlaceCompartido,
@@ -41,11 +41,26 @@ async function reemplazarCorrecciones(
   );
 }
 
+type VersionGuardada = Fila<typeof letraVersion>;
+
+/** Si la letra, tal como está, ya es la última versión de su historial. */
+function estaEnElHistorial(actual: Fila<typeof letra>, ultima: VersionGuardada | undefined): boolean {
+  if (ultima === undefined) return false;
+  if (ultima.version === actual.version) return true;
+  return ultima.titulo === actual.titulo && ultima.texto === actual.texto;
+}
+
+/**
+ * Agrega lo que se guarda al historial, a lo sumo cada cinco minutos. Restaurar no
+ * espera: quien restaura no está escribiendo, y lo que reemplaza podría no tener
+ * versión propia. Por eso guarda las dos, la reemplazada y la restaurada.
+ */
 async function guardarVersion(
   acceso: AccesoDeUsuario,
   letraId: string,
   { titulo, texto }: DatosDeLetra,
-  { version, ahora }: MarcasDeGuardado,
+  { version, ahora, restaura }: MarcasDeGuardado,
+  previa: Fila<typeof letra> | undefined,
 ): Promise<void> {
   const [ultima] = await acceso.buscar(letraVersion, {
     donde: eq(letraVersion.letraId, letraId),
@@ -53,9 +68,17 @@ async function guardarVersion(
     limite: 1,
   });
   const transcurrido = ahora.getTime() - (ultima?.creadoEn.getTime() ?? -Infinity);
-  if (transcurrido < MINIMO_ENTRE_VERSIONES) return;
+  const restaurando = restaura !== undefined;
+  if (!restaurando && transcurrido < MINIMO_ENTRE_VERSIONES) return;
+
+  if (restaurando && previa !== undefined && !estaEnElHistorial(previa, ultima)) {
+    const reemplazada = { version: previa.version, titulo: previa.titulo, texto: previa.texto };
+    await acceso.insertar(letraVersion, [
+      { letraId, ...reemplazada, creadoEn: previa.actualizadoEn },
+    ]);
+  }
   await acceso.insertar(letraVersion, [{ letraId, version, titulo, texto, creadoEn: ahora }]);
-  await acceso.descartarVersionesAntiguas(letraId, CUOTAS.versionesPorLetra);
+  await acceso.descartarVersionesAntiguas(letraId, CUOTAS.versionesPorLetra, restaura);
 }
 
 export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
@@ -107,7 +130,7 @@ export const almacenDeLetras: Almacen<typeof letra, DatosDeLetra> = {
       await acceso.actualizar(letra, { ...valores, copiaDe }, eq(letra.id, id));
     }
     await reemplazarCorrecciones(acceso, id, datos);
-    await guardarVersion(acceso, id, datos, marcas);
+    await guardarVersion(acceso, id, datos, marcas, previa);
     await acceso.indexarLetra(id, normalizar(titulo), normalizar(texto));
   },
 

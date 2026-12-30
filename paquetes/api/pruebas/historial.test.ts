@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CUOTAS,
   esquemaRespuestaDeVersiones,
   esquemaVersionDeLetra,
   type DatosDeLetra,
   type ResultadoDeCambio,
 } from '@rhymelab/contratos';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { letraVersion } from '../src/bd/esquema';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { letra, letraVersion } from '../src/bd/esquema';
 import { crearEntorno, letraDePrueba, MINUTO, type Entorno, type UsuarioDePrueba } from './ayudas';
 
 let entorno: Entorno;
@@ -113,12 +114,65 @@ describe('restaurar una versión', () => {
     expect(registros).toMatchObject([{ id, version: 3 }]);
   });
 
-  it('respeta el mínimo de cinco minutos entre versiones', async () => {
+  it('cada restauración queda en el historial, sin esperar cinco minutos', async () => {
     const id = await crearHistorial({ texto: 'primero' }, { texto: 'segundo' });
     await restaurar(id, 1, 2);
     await restaurar(id, 2, 3);
     expect(await leerLetra(id)).toMatchObject({ texto: 'segundo' });
-    expect((await listar(id)).map(({ version }) => version)).toEqual([3, 2, 1]);
+    expect((await listar(id)).map(({ version }) => version)).toEqual([4, 3, 2, 1]);
+  });
+
+  /** Una versión en el historial y, un minuto después, un guardado que no llegó a él. */
+  async function crearSinArchivar(): Promise<string> {
+    const id = randomUUID();
+    for (const [versionConocida, texto] of ['archivado', 'sin archivar'].entries()) {
+      const datos = letraDePrueba(libretaId, { titulo: texto, texto });
+      await ana.enviar('letras', { id, versionConocida, datos });
+      entorno.reloj.avanzar(MINUTO);
+    }
+    return id;
+  }
+
+  it('archiva lo que reemplaza con la fecha en que se guardó', async () => {
+    const id = await crearSinArchivar();
+    const guardadoEn = new Date(entorno.reloj.leer().getTime() - MINUTO).toISOString();
+    await restaurar(id, 1, 2);
+    expect(await listar(id)).toMatchObject([
+      { version: 3, titulo: 'archivado' },
+      { version: 2, titulo: 'sin archivar', creadoEn: guardadoEn },
+      { version: 1, titulo: 'archivado' },
+    ]);
+  });
+
+  it('si la restauración falla, no queda nada archivado', async () => {
+    const id = await crearSinArchivar();
+    const silencio = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Indexar es el último paso del guardado.
+    await entorno.bd.execute(sql.raw(
+      `alter table letra_busqueda add constraint falla check (letra_id <> '${id}') not valid`,
+    ));
+    const cuerpo = { idCambio: randomUUID(), versionConocida: 2 };
+    const { status } = await pedirRestauracion(id, 1, cuerpo);
+    await entorno.bd.execute(sql`alter table letra_busqueda drop constraint falla`);
+    silencio.mockRestore();
+    expect(status).toBe(500);
+    expect(await leerLetra(id)).toMatchObject({ texto: 'sin archivar' });
+    expect((await listar(id)).map(({ version }) => version)).toEqual([1]);
+  });
+
+  it('con el historial lleno, la poda respeta la archivada y la que se restaura', async () => {
+    const id = await crearSinArchivar();
+    const total = CUOTAS.versionesPorLetra;
+    // Versiones 2 a 100 del historial; la letra va por la 101, sin archivar.
+    await entorno.bd.execute(sql`
+      insert into letra_version (usuario_id, letra_id, version, titulo, texto, creado_en)
+      select ${ana.id}, ${id}, n, '', 'relleno', now() from generate_series(2, ${total}::int) n`);
+    await entorno.bd.update(letra).set({ version: total + 1 }).where(eq(letra.id, id));
+    await restaurar(id, 1, total + 1);
+    const versiones = (await listar(id)).map(({ version }) => version);
+    expect(versiones).toHaveLength(total);
+    expect(versiones.slice(0, 2)).toEqual([total + 2, total + 1]);
+    expect(versiones.slice(-2)).toEqual([4, 1]);
   });
 
   it('con una versión conocida vieja no sobrescribe: guarda una copia en conflicto', async () => {
@@ -148,6 +202,17 @@ describe('restaurar una versión', () => {
     });
   });
 
+  it('el reenvío responde igual aunque la versión ya no esté o la letra se haya eliminado', async () => {
+    const id = await crearHistorial({ texto: 'primero' }, { texto: 'segundo' });
+    const idCambio = randomUUID();
+    const primera = await restaurar(id, 1, 2, idCambio);
+    // Como si guardados posteriores la hubieran sacado del historial.
+    await entorno.bd.delete(letraVersion).where(and(eq(letraVersion.letraId, id), eq(letraVersion.version, 1)));
+    expect(await restaurar(id, 1, 2, idCambio)).toEqual(primera);
+    await ana.enviar('letras', { id, versionConocida: 3, eliminado: true });
+    expect(await restaurar(id, 1, 2, idCambio)).toEqual(primera);
+  });
+
   it('conserva las correcciones de lo que no cambia y descarta las demás', async () => {
     const texto = 'casa vieja\nsol y mar\npasa la reja';
     const rango = (palabra: string, enTexto: string) => {
@@ -171,11 +236,11 @@ describe('restaurar una versión', () => {
       },
     );
     await restaurar(id, 1, 2);
-    const letra = await leerLetra(id);
-    expect(letra.texto).toBe(texto);
+    const restaurada = await leerLetra(id);
+    expect(restaurada.texto).toBe(texto);
     // Lo que sigue a «reja» cambió, así que solo sobrevive lo anterior a «sol».
-    expect(letra.acentosForzados).toEqual([{ ...rango('casa', texto), tonica: 0 }]);
-    expect(letra.rimasManuales).toEqual([]);
+    expect(restaurada.acentosForzados).toEqual([{ ...rango('casa', texto), tonica: 0 }]);
+    expect(restaurada.rimasManuales).toEqual([]);
   });
 
   it('las correcciones posteriores al cambio se corren con el texto', async () => {

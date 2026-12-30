@@ -52,8 +52,9 @@ export async function leerVersion(
 }
 
 /**
- * Guarda la letra con el contenido de una versión, como un cambio más: misma regla
- * de versión conocida, de conflicto y de historial que la sincronización.
+ * Guarda la letra con el contenido de una versión, como un cambio más: misma regla de
+ * versión conocida y de conflicto que la sincronización. Lo que reemplaza queda siempre
+ * en el historial.
  */
 export async function restaurarVersion(
   acceso: AccesoDeUsuario,
@@ -62,16 +63,15 @@ export async function restaurarVersion(
   version: number,
   { idCambio, versionConocida }: Restauracion,
 ): Promise<ResultadoDeCambio<DatosDeLetra>> {
-  const datos = await acceso.lecturaCoherente(async (lectura) => {
-    const vigente = await exigirLetraVigente(lectura, id);
-    const { titulo, texto } = await exigirVersion(lectura, id, version);
-    const [actual] = await almacenDeLetras.leerDatos(lectura, [vigente]);
+  // Los datos dependen de cómo esté la letra; la huella, solo de lo que se pidió.
+  const pedido = { idCambio, id, versionConocida };
+  const huella = huellaDe({ ...pedido, eliminado: false, datos: { restaurar: version } });
+
+  return letras.restaurar(acceso, { ...pedido, huella, restaura: version }, async (tx) => {
+    const vigente = await exigirLetraVigente(tx, id);
+    const { titulo, texto } = await exigirVersion(tx, id, version);
+    const [actual] = await almacenDeLetras.leerDatos(tx, [vigente]);
     if (actual === undefined) throw new ErrorDeApi('no_encontrado');
     return { ...actual, ...trasladarCorrecciones(actual.texto, texto, actual), titulo, texto };
   });
-
-  // Los datos dependen de cómo esté la letra; la huella, solo de lo que se pidió.
-  const pedido = { idCambio, id, versionConocida, eliminado: false } as const;
-  const huella = huellaDe({ ...pedido, datos: { restaurar: version } });
-  return letras.enviarUno(acceso, { ...pedido, datos }, huella);
 }

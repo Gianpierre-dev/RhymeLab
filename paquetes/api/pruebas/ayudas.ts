@@ -212,12 +212,14 @@ export function letraDePrueba(
 export function sesionDePrueba(
   cambios: Partial<DatosDeSesionDeEntrenamiento> = {},
 ): DatosDeSesionDeEntrenamiento {
+  const { iniciadaEn = '2026-12-01T15:00:00.000Z', duracionSegundos = 300 } = cambios;
+  const fin = Date.parse(iniciadaEn) + duracionSegundos * 1000;
   return {
     modo: 'conceptos',
     intervalo: { unidad: 'compases', cada: 4 },
-    iniciadaEn: '2026-12-01T15:00:00.000Z',
-    finalizadaEn: '2026-12-01T15:05:00.000Z',
-    duracionSegundos: 300,
+    iniciadaEn,
+    finalizadaEn: new Date(fin).toISOString(),
+    duracionSegundos,
     estimulos: ['la calle', 'el tiempo', 'la calle'],
     ...cambios,
   };

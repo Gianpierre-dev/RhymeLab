@@ -71,9 +71,10 @@ describe('sesiones de entrenamiento', () => {
       { intervalo: { unidad: 'compases', cada: 0 } },
       { intervalo: { unidad: 'horas', cada: 1 } },
       { duracionSegundos: -1 },
-      { duracionSegundos: LIMITES.duracionDeSesion + 1 },
+      { ...sesionDePrueba({ duracionSegundos: LIMITES.duracionDeSesion + 1 }) },
       { iniciadaEn: 'ayer' },
-      { iniciadaEn: '0000-01-01T00:00:00Z' },
+      { iniciadaEn: '0000-01-01T00:00:00Z', finalizadaEn: '0000-01-01T00:00:00Z', duracionSegundos: 0 },
+      { iniciadaEn: '2027-02-30T00:00:00Z', finalizadaEn: '2027-03-02T00:00:00Z', duracionSegundos: 0 },
       { estimulos: Array(LIMITES.estimulosPorSesion + 1).fill('a') },
       { estimulos: ['a'.repeat(LIMITES.textoDeEstimulo + 1)] },
       { estimulos: Array(1_700).fill('a'.repeat(LIMITES.textoDeEstimulo)) },
@@ -83,6 +84,20 @@ describe('sesiones de entrenamiento', () => {
       const estado = await enviarDatos('sesiones', { ...sesionDePrueba(), ...mala });
       expect(estado, JSON.stringify(mala).slice(0, 80)).toBe(400);
     }
+  });
+
+  it('no termina antes de empezar, y dura lo que va de una fecha a la otra', async () => {
+    const conFin = (finalizadaEn: string, duracionSegundos: number) =>
+      enviarDatos('sesiones', { ...sesionDePrueba(), finalizadaEn, duracionSegundos });
+    // Empieza a las 15:00:00.
+    expect(await conFin('2026-12-01T14:59:59.000Z', 0)).toBe(400);
+    expect(await conFin('2026-12-01T15:00:00.000Z', 0)).toBe(200);
+    const fin = '2026-12-01T15:10:00.000Z';
+    const { desfaseDeDuracion } = LIMITES;
+    expect(await conFin(fin, 600 + desfaseDeDuracion)).toBe(200);
+    expect(await conFin(fin, 600 - desfaseDeDuracion)).toBe(200);
+    expect(await conFin(fin, 601 + desfaseDeDuracion)).toBe(400);
+    expect(await conFin(fin, 599 - desfaseDeDuracion)).toBe(400);
   });
 
   it('una sesión con todo al máximo cabe en la petición', async () => {

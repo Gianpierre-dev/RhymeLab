@@ -1,4 +1,4 @@
-import { desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { BaseDeDatos } from './conexion';
 import { consultaDeLetras, type BusquedaDeLetras } from './consulta-de-letras';
@@ -168,20 +168,28 @@ export class AccesoDeUsuario {
       .orderBy(desc(letraVersion.version));
   }
 
-  /** Deja solo las versiones más recientes de una letra. */
-  async descartarVersionesAntiguas(letraId: string, conservar: number): Promise<void> {
+  /** Deja solo las versiones más recientes de una letra y, si se indica, la `protegida`. */
+  async descartarVersionesAntiguas(
+    letraId: string,
+    conservar: number,
+    protegida?: number,
+  ): Promise<void> {
     const deLaLetra = eq(letraVersion.letraId, letraId);
+    const descartables =
+      protegida === undefined
+        ? deLaLetra
+        : sql`${deLaLetra} and ${ne(letraVersion.version, protegida)}`;
     const primeraSobrante = this.#bd
       .select({ version: letraVersion.version })
       .from(letraVersion)
-      .where(this.#propias(letraVersion, deLaLetra))
+      .where(this.#propias(letraVersion, descartables))
       .orderBy(desc(letraVersion.version))
-      .offset(conservar)
+      .offset(protegida === undefined ? conservar : conservar - 1)
       .limit(1);
     // Si no sobra ninguna, la subconsulta da nulo y no se borra nada.
     await this.eliminar(
       letraVersion,
-      sql`${deLaLetra} and ${letraVersion.version} <= (${primeraSobrante})`,
+      sql`${descartables} and ${letraVersion.version} <= (${primeraSobrante})`,
     );
   }
 

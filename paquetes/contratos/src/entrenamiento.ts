@@ -24,7 +24,22 @@ export const esquemaDatosDeEstimulo = v.strictObject({
 
 export type DatosDeEstimulo = v.InferOutput<typeof esquemaDatosDeEstimulo>;
 
-export const esquemaDatosDeSesion = v.strictObject({
+interface TiemposDeSesion {
+  readonly iniciadaEn: string;
+  readonly finalizadaEn: string;
+  readonly duracionSegundos: number;
+}
+
+function segundosTranscurridos({ iniciadaEn, finalizadaEn }: TiemposDeSesion): number {
+  return (Date.parse(finalizadaEn) - Date.parse(iniciadaEn)) / 1000;
+}
+
+function duraLoQueDice(sesion: TiemposDeSesion): boolean {
+  const desfase = Math.abs(sesion.duracionSegundos - segundosTranscurridos(sesion));
+  return desfase <= LIMITES.desfaseDeDuracion;
+}
+
+const camposDeSesion = v.strictObject({
   modo: esquemaModo,
   /** Cada cuánto cambiaba el estímulo. */
   intervalo: v.strictObject({
@@ -48,6 +63,24 @@ export const esquemaDatosDeSesion = v.strictObject({
     ),
   ),
 });
+
+export const esquemaDatosDeSesion = v.pipe(
+  camposDeSesion,
+  v.forward(
+    v.check(
+      (sesion) => segundosTranscurridos(sesion) >= 0,
+      'La sesión no puede terminar antes de empezar.',
+    ),
+    ['finalizadaEn'],
+  ),
+  v.forward(
+    v.check(
+      (sesion) => duraLoQueDice(sesion),
+      'La duración no corresponde al inicio y al fin de la sesión.',
+    ),
+    ['duracionSegundos'],
+  ),
+);
 
 export type DatosDeSesionDeEntrenamiento = v.InferOutput<typeof esquemaDatosDeSesion>;
 

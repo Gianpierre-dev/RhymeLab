@@ -64,7 +64,15 @@ describe('fechas que envía el cliente', () => {
     for (const fecha of ['1999-12-31T23:59:59Z', '2100-01-01T00:00:00Z', '0000-01-01T00:00:00Z']) {
       expect(leer(fecha).success, fecha).toBe(false);
     }
-    expect(() => leer('2027-02-31T00:00:00Z')).not.toThrow();
+  });
+
+  it('un día que no existe en el calendario se rechaza', () => {
+    for (const fecha of ['2027-02-29', '2027-02-30', '2027-04-31', '2027-02-31']) {
+      expect(leer(`${fecha}T00:00:00Z`).success, fecha).toBe(false);
+    }
+    for (const fecha of ['2028-02-29T00:00:00Z', '2027-12-31T23:30:00-05:00', '2027-03-01T00:30:00+05:30']) {
+      expect(leer(fecha).success, fecha).toBe(true);
+    }
   });
 });
 

@@ -22,8 +22,21 @@ const REGISTROS_POR_TANDA = 10;
 
 type Decision = 'guardar' | 'inexistente' | 'ya_eliminado' | 'conflicto';
 
-/** Un cambio con el resumen que permite reconocerlo si se reenvía. */
-type CambioConHuella<TDatos> = Cambio<TDatos> & { readonly huella: string };
+/** Lo que se sabe de un cambio antes de conocer sus datos. */
+interface PedidoDeCambio {
+  readonly idCambio: string;
+  readonly id: string;
+  /** Resumen de lo que pidió el cliente: permite reconocer el cambio si se reenvía. */
+  readonly huella: string;
+  readonly restaura?: number | undefined;
+}
+
+interface PedidoDeRestauracion extends PedidoDeCambio {
+  readonly versionConocida: number;
+  readonly restaura: number;
+}
+
+type CambioConHuella<TDatos> = Cambio<TDatos> & PedidoDeCambio;
 
 interface MarcasDeRegistro {
   readonly id: string;
@@ -63,19 +76,30 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     const presupuesto = new Presupuesto();
     const resultados: ResultadoDeCambio<TDatos>[] = [];
     for (const cambio of cambios) {
-      resultados.push(await this.enviarUno(acceso, cambio, huellaDe(cambio), presupuesto));
+      const pedido = { idCambio: cambio.idCambio, id: cambio.id, huella: huellaDe(cambio) };
+      resultados.push(
+        await acceso.transaccion((tx) => this.aplicar(tx, pedido, () => cambio, presupuesto)),
+      );
     }
     return resultados;
   }
 
-  /** `huella` identifica lo que pidió el cliente, aunque los datos los haya armado el servidor. */
-  enviarUno(
+  /**
+   * Un cambio cuyos datos arma el servidor a partir del historial. Se arman en la misma
+   * transacción que los guarda, y solo si no es un reenvío: para entonces la versión
+   * restaurada puede haberse descartado.
+   */
+  restaurar(
     acceso: AccesoDeUsuario,
-    cambio: Cambio<TDatos>,
-    huella: string,
-    presupuesto = new Presupuesto(),
+    pedido: PedidoDeRestauracion,
+    armarDatos: (tx: AccesoDeUsuario) => Promise<TDatos>,
   ): Promise<ResultadoDeCambio<TDatos>> {
-    return acceso.transaccion((tx) => this.aplicar(tx, { ...cambio, huella }, presupuesto));
+    const { idCambio, id, versionConocida } = pedido;
+    const leerCambio = async (tx: AccesoDeUsuario): Promise<Cambio<TDatos>> => {
+      const datos = await armarDatos(tx);
+      return { idCambio, id, versionConocida, eliminado: false, datos };
+    };
+    return acceso.transaccion((tx) => this.aplicar(tx, pedido, leerCambio, new Presupuesto()));
   }
 
   /** La página se corta por cantidad o por peso, pero siempre avanza al menos un registro. */
@@ -116,14 +140,16 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async aplicar(
     tx: AccesoDeUsuario,
-    cambio: CambioConHuella<TDatos>,
+    pedido: PedidoDeCambio,
+    leerCambio: (tx: AccesoDeUsuario) => Cambio<TDatos> | Promise<Cambio<TDatos>>,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {
-    const { idCambio, id } = cambio;
+    const { idCambio, id, huella, restaura } = pedido;
     // Va primero: desde aquí ninguna otra escritura del usuario se intercala.
     const numero = await tx.reservarCambio();
-    const repetido = await this.repetir(tx, cambio, presupuesto);
+    const repetido = await this.repetir(tx, pedido, presupuesto);
     if (repetido !== undefined) return repetido;
+    const cambio = { ...(await leerCambio(tx)), huella, restaura };
 
     const previa = await this.buscarFila(tx, id);
     switch (decidir(previa, cambio)) {
@@ -141,20 +167,20 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
   /** Respuesta de un cambio que ya se había guardado, si lo hay. */
   private async repetir(
     tx: AccesoDeUsuario,
-    cambio: CambioConHuella<TDatos>,
+    pedido: PedidoDeCambio,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos> | undefined> {
-    const { idCambio, id } = cambio;
+    const { idCambio, id, huella } = pedido;
     const [aplicado] = await tx.buscar(cambioAplicado, { donde: eq(cambioAplicado.id, idCambio) });
     if (aplicado === undefined) return undefined;
 
     const esElMismo =
       aplicado.recurso === this.recurso &&
       aplicado.registroId === id &&
-      (aplicado.huella === null || aplicado.huella === cambio.huella);
+      (aplicado.huella === null || aplicado.huella === huella);
     if (!esElMismo) return { idCambio, id, estado: 'rechazado', motivo: 'cambio_reutilizado' };
     if (aplicado.copiaId !== null) {
-      return this.informarCopia(tx, cambio, aplicado.copiaId, presupuesto);
+      return this.informarCopia(tx, pedido, aplicado.copiaId, presupuesto);
     }
     return { idCambio, id, estado: 'aplicado', version: aplicado.version };
   }
@@ -166,7 +192,12 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
     previa: Fila<T> | undefined,
   ): Promise<ResultadoDeCambio<TDatos>> {
     const { idCambio, id } = cambio;
-    const marcas = { version: (previa?.version ?? 0) + 1, cambio: numero, ahora: this.reloj() };
+    const marcas = {
+      version: (previa?.version ?? 0) + 1,
+      cambio: numero,
+      ahora: this.reloj(),
+      restaura: cambio.restaura,
+    };
 
     if (cambio.eliminado) {
       await this.eliminar(tx, id, marcas);
@@ -253,7 +284,7 @@ export class Sincronizador<T extends TablaSincronizada, TDatos> {
 
   private async informarCopia(
     tx: AccesoDeUsuario,
-    { idCambio, id }: Cambio<TDatos>,
+    { idCambio, id }: PedidoDeCambio,
     copiaId: string,
     presupuesto: Presupuesto,
   ): Promise<ResultadoDeCambio<TDatos>> {

@@ -29,6 +29,8 @@ export const LIMITES = {
   caracteresPorSesion: 200_000,
   /** En segundos: siete días. */
   duracionDeSesion: 604_800,
+  /** Segundos que puede diferir la duración de una sesión de lo que va de su inicio a su fin. */
+  desfaseDeDuracion: 60,
   /** Compases o segundos entre estímulos. */
   intervaloDeSesion: 10_000,
   textoDeBusqueda: 200,
@@ -95,9 +97,17 @@ function esFechaRazonable(fecha: string): boolean {
   return instante >= PRIMERA_FECHA && instante < ULTIMA_FECHA;
 }
 
+/** `Date` acepta el 30 de febrero y lo convierte en el 2 de marzo. */
+function existeEnElCalendario(fecha: string): boolean {
+  const [ano = 0, mes = 0, dia = 0] = fecha.slice(0, 10).split('-').map(Number);
+  const reconstruida = new Date(Date.UTC(ano, mes - 1, dia));
+  return reconstruida.getUTCMonth() === mes - 1 && reconstruida.getUTCDate() === dia;
+}
+
 /** Una fecha que envía el cliente. Sale en UTC, igual que como la devuelve el servidor. */
 export const esquemaFechaRecibida = v.pipe(
   esquemaFecha,
+  v.check(existeEnElCalendario, 'La fecha no existe.'),
   v.check(esFechaRazonable, 'La fecha está fuera de rango.'),
   v.transform((fecha) => new Date(fecha).toISOString()),
 );

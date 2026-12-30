@@ -196,16 +196,22 @@ it('la migración indexa las letras que ya existían, con las mismas equivalenci
     await migrar(previa);
   }
   const texto = 'ÁÀÂÄÃáàâäã ÉÈÊËéèêë ÍÌÎÏíìîï ÓÒÔÖÕóòôöõ ÚÙÛÜúùûü ÇçÑñ';
+  // Cada signo, pegado a dos palabras propias que solo se encuentran si las separa.
+  const signos = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i))
+    .filter((signo) => /[^\w ]|_/.test(signo))
+    .map((signo, i) => `izq${i}a${signo}der${i}a`);
+  expect(signos).toHaveLength(32);
   const id = randomUUID();
   await cliente.exec(`
     insert into usuario (id, nombre, email) values ('${id}', '', '');
     insert into libreta values ('${id}', '${id}', '', 1, 1, now(), now());
     insert into letra (usuario_id, id, libreta_id, titulo, texto, version, cambio, creado_en, actualizado_en)
-      values ('${id}', '${id}', '${id}', 'Título', '${texto}', 1, 2, now(), now());`);
+      values ('${id}', '${id}', '${id}', 'Título', '', 1, 2, now(), now());`);
+  await cliente.query('update letra set texto = $1', [`${texto} ${signos.join(' ')}`]);
   await migrar('0003_historial_y_enlaces');
   const { rows } = await cliente.query(
     `select palabras @@ plainto_tsquery('simple', $1) as encontrada from letra_busqueda`,
-    [normalizar(`${texto} titulo`)],
+    [`${normalizar(`${texto} titulo`)} ${signos.map((_, i) => `izq${i}a der${i}a`).join(' ')}`],
   );
   await cliente.close();
   expect(rows).toEqual([{ encontrada: true }]);

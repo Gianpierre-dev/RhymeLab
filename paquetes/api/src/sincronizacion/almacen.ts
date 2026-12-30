@@ -16,6 +16,8 @@ export interface MarcasDeGuardado {
   readonly ahora: Date;
   /** Registro original, si este se crea como copia en conflicto. */
   readonly copiaDe?: string;
+  /** Versión del historial que se está restaurando, si es el caso. */
+  readonly restaura?: number | undefined;
 }
 
 /** Cómo se guardan y se leen los datos propios de un recurso. */

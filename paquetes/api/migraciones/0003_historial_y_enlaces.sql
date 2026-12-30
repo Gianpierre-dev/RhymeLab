@@ -8,11 +8,23 @@ CREATE TABLE "sesion_estimulo" (
 --> statement-breakpoint
 ALTER TABLE "cambio_aplicado" DROP CONSTRAINT "cambio_aplicado_recurso_valido";
 --> statement-breakpoint
-ALTER TABLE "sesion_entrenamiento" ADD COLUMN "intervalo_unidad" text NOT NULL;
+ALTER TABLE "sesion_entrenamiento" ADD COLUMN "intervalo_unidad" text;
 --> statement-breakpoint
-ALTER TABLE "sesion_entrenamiento" ADD COLUMN "intervalo_cada" integer NOT NULL;
+ALTER TABLE "sesion_entrenamiento" ADD COLUMN "intervalo_cada" integer;
 --> statement-breakpoint
-ALTER TABLE "sesion_entrenamiento" ADD COLUMN "finalizada_en" timestamp with time zone NOT NULL;
+ALTER TABLE "sesion_entrenamiento" ADD COLUMN "finalizada_en" timestamp with time zone;
+--> statement-breakpoint
+-- Escrito a mano: las sesiones anteriores no guardaban el intervalo; se les pone el inicial del entrenador.
+UPDATE "sesion_entrenamiento" SET
+	"intervalo_unidad" = 'compases',
+	"intervalo_cada" = 4,
+	"finalizada_en" = "iniciada_en" + "duracion_segundos" * interval '1 second';
+--> statement-breakpoint
+ALTER TABLE "sesion_entrenamiento" ALTER COLUMN "intervalo_unidad" SET NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "sesion_entrenamiento" ALTER COLUMN "intervalo_cada" SET NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "sesion_entrenamiento" ALTER COLUMN "finalizada_en" SET NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "sesion_estimulo" ADD CONSTRAINT "sesion_estimulo_sesion_fk" FOREIGN KEY ("usuario_id","sesion_id") REFERENCES "public"."sesion_entrenamiento"("usuario_id","id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
@@ -22,8 +34,12 @@ ALTER TABLE "sesion_entrenamiento" ADD CONSTRAINT "sesion_entrenamiento_interval
 --> statement-breakpoint
 ALTER TABLE "cambio_aplicado" ADD CONSTRAINT "cambio_aplicado_recurso_valido" CHECK ("cambio_aplicado"."recurso" in ('libretas', 'letras', 'ajustes', 'sesiones', 'estimulos'));
 --> statement-breakpoint
--- Escrito a mano: la columna solo cambia de nombre. Todavía ninguna ruta había creado enlaces.
+-- Escrito a mano: la columna pasa a guardar el resumen del token, y los enlaces anteriores siguen abriendo.
 ALTER TABLE "enlace_compartido" RENAME COLUMN "token" TO "resumen_token";
+--> statement-breakpoint
+-- Lo mismo que `resumirToken`: SHA-256 en base64url, sin relleno.
+UPDATE "enlace_compartido" SET "resumen_token" =
+	translate(rtrim(encode(sha256(convert_to("resumen_token", 'UTF8')), 'base64'), '='), '+/', '-_');
 --> statement-breakpoint
 ALTER TABLE "enlace_compartido" RENAME CONSTRAINT "enlace_compartido_token_unique" TO "enlace_compartido_resumen_token_unique";
 --> statement-breakpoint
@@ -38,9 +54,13 @@ ALTER TABLE "letra_busqueda" ADD CONSTRAINT "letra_busqueda_letra_fk" FOREIGN KE
 --> statement-breakpoint
 CREATE INDEX "letra_busqueda_palabras_idx" ON "letra_busqueda" USING gin ("palabras");
 --> statement-breakpoint
--- Escrito a mano: las letras que ya existían. Las demás las agrega la aplicación al guardarlas.
+-- Escrito a mano: las letras que ya existían, con las mismas equivalencias que `normalizar`.
 INSERT INTO "letra_busqueda" ("usuario_id", "letra_id", "palabras")
 SELECT "usuario_id", "id",
-	setweight(to_tsvector('simple', translate("titulo", 'ÁÀÂÄÃáàâäãÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÖÕóòôöõÚÙÛÜúùûüÇçÑ', 'aaaaaaaaaaeeeeeeeeiiiiiiiioooooooooouuuuuuuuccñ')), 'A') ||
-	setweight(to_tsvector('simple', translate("texto", 'ÁÀÂÄÃáàâäãÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÖÕóòôöõÚÙÛÜúùûüÇçÑ', 'aaaaaaaaaaeeeeeeeeiiiiiiiioooooooooouuuuuuuuccñ')), 'B')
+	setweight(to_tsvector('simple', translate(normalize("titulo", NFC),
+		'ÁÀÂÄÃáàâäãÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÖÕóòôöõÚÙÛÜúùûüÇçÑ!"#$%&''()*+,-./:;<=>?@[\]^_`{|}~',
+		'aaaaaaaaaaeeeeeeeeiiiiiiiioooooooooouuuuuuuuccñ' || repeat(' ', 32))), 'A') ||
+	setweight(to_tsvector('simple', translate(normalize("texto", NFC),
+		'ÁÀÂÄÃáàâäãÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÖÕóòôöõÚÙÛÜúùûüÇçÑ!"#$%&''()*+,-./:;<=>?@[\]^_`{|}~',
+		'aaaaaaaaaaeeeeeeeeiiiiiiiioooooooooouuuuuuuuccñ' || repeat(' ', 32))), 'B')
 FROM "letra";
