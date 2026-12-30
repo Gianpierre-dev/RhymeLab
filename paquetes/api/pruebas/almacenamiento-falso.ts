@@ -23,6 +23,8 @@ export class AlmacenamientoFalso implements Almacenamiento {
   caido = false;
   /** Algo que ocurre mientras se consulta un objeto. */
   alConsultar: () => Promise<void> = () => Promise.resolve();
+  /** Algo que ocurre antes de borrar un objeto. */
+  alBorrar: () => Promise<void> = () => Promise.resolve();
   readonly #subidas = new Map<string, SubidaAFirmar & UrlFirmada>();
   readonly #descargas = new Map<string, DescargaAFirmar & UrlFirmada>();
 
@@ -46,13 +48,11 @@ export class AlmacenamientoFalso implements Almacenamiento {
     return this.objetos.get(clave) ?? null;
   }
 
-  borrar(clave: string): Promise<void> {
+  async borrar(clave: string): Promise<void> {
     this.borrados.push(clave);
-    if (this.caido) {
-      return Promise.reject(new ErrorDeAlmacenamiento('borrar un objeto', 'está caído'));
-    }
+    await this.alBorrar();
+    if (this.caido) throw new ErrorDeAlmacenamiento('borrar un objeto', 'está caído');
     this.objetos.delete(clave);
-    return Promise.resolve();
   }
 
   /** El `PUT` del navegador. Devuelve si el almacenamiento lo aceptó. */

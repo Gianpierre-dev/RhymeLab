@@ -13,11 +13,13 @@ import type { AccesoDeUsuario, Fila } from '../bd/acceso-de-usuario';
 import { archivo } from '../bd/esquema';
 import { ErrorDeApi } from '../http/errores';
 import { registrarFallo } from '../http/registro-de-fallos';
-import { limpiarArchivos, VIGENCIA_DE_RESERVA } from './limpieza';
+import { limpiarArchivos, PLAZO_DE_LA_URL, VIGENCIA_DE_RESERVA } from './limpieza';
 import { disposicionDeDescarga, sanearNombre } from './nombre-de-archivo';
 
 /** Cuánto espera un archivo confirmado a que se guarde la pista o la toma que lo usa. */
 const VIGENCIA_SIN_USAR = 24 * 60 * 60_000;
+/** Al pedir una subida se espera más a la limpieza: puede liberar el espacio que hace falta. */
+const ESPERA_PARA_LIBERAR = 2_000;
 
 export interface ContextoDeBiblioteca {
   readonly acceso: AccesoDeUsuario;
@@ -27,10 +29,21 @@ export interface ContextoDeBiblioteca {
 
 const sumar = (fecha: Date, milisegundos: number) => new Date(fecha.getTime() + milisegundos);
 
-/** Los que ocupan espacio: en uso, o todavía sin vencer. */
+/** Los que se pueden confirmar, descargar o usar: en uso, o todavía sin vencer. */
 function estaVigente(ahora: Date) {
   const { borrarDesde, venceEn } = archivo;
   return and(isNull(borrarDesde), or(isNull(venceEn), gt(venceEn, ahora)));
+}
+
+/**
+ * Los que cuentan para el tope de subidas: sin confirmar, o ya descartados pero con una
+ * URL que todavía serviría para volver a subirlos. Los de tamaño 0 ya se borraron.
+ */
+function estaEnCurso(ahora: Date) {
+  const { borrarDesde, confirmadoEn, creadoEn, tamanoBytes } = archivo;
+  const urlVigente = gt(creadoEn, sumar(ahora, -PLAZO_DE_LA_URL));
+  const reutilizable = and(isNotNull(borrarDesde), urlVigente);
+  return and(gt(tamanoBytes, 0), or(isNull(confirmadoEn), reutilizable));
 }
 
 async function exigirArchivoVigente(
@@ -52,7 +65,7 @@ export async function pedirSubida(
   { clase, nombre, tipo, bytes }: NuevaSubida,
 ): Promise<RespuestaDeSubida> {
   const { acceso, almacenamiento, reloj } = contexto;
-  await limpiarArchivos(contexto);
+  await limpiarArchivos(contexto, ESPERA_PARA_LIBERAR);
 
   const id = crypto.randomUUID();
   const clave = `${usuarioId}/${id}`;
@@ -61,11 +74,11 @@ export async function pedirSubida(
     // Sin esto, dos subidas simultáneas pasarían juntas el límite de espacio.
     await tx.bloquearEscrituras();
     const ahora = reloj();
-    const enCurso = and(estaVigente(ahora), isNull(archivo.confirmadoEn));
-    if ((await tx.contar(archivo, enCurso)) >= CUOTAS.subidasEnCurso) {
+    if ((await tx.contar(archivo, estaEnCurso(ahora))) >= CUOTAS.subidasEnCurso) {
       throw new ErrorDeApi('demasiadas_subidas');
     }
-    const ocupados = await tx.sumar(archivo, archivo.tamanoBytes, estaVigente(ahora));
+    // Todos cuentan, también los descartados: solo la limpieza libera su espacio.
+    const ocupados = await tx.sumar(archivo, archivo.tamanoBytes);
     if (ocupados + bytes > CUOTAS.bytesPorUsuario) throw new ErrorDeApi('espacio_insuficiente');
 
     const vencimiento = sumar(ahora, VIGENCIA_DE_RESERVA);
@@ -146,7 +159,7 @@ export async function pedirDescarga(
   return { url, venceEn: venceEn.toISOString(), nombre, tipo: tipoMime, bytes: tamanoBytes };
 }
 
-/** Libera el espacio de un archivo y deja su objeto por borrar. */
+/** Deja un archivo por borrar. Su espacio se libera al limpiarlo. */
 export async function soltarArchivo(
   acceso: AccesoDeUsuario,
   id: string,

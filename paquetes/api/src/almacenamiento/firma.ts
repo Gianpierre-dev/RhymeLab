@@ -41,10 +41,18 @@ function codificar(texto: string): string {
 
 const codificarRuta = (ruta: string) => ruta.split('/').map(codificar).join('/');
 
+/** Compara textos ya codificados, que solo tienen caracteres ASCII. */
+function comparar(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/** Ordenada por nombre codificado y, a igualdad, por valor. */
 function codificarConsulta(consulta: Readonly<Record<string, string>>): string {
   return Object.entries(consulta)
-    .map(([nombre, valor]) => `${codificar(nombre)}=${codificar(valor)}`)
-    .sort()
+    .map(([nombre, valor]) => [codificar(nombre), codificar(valor)] as const)
+    .sort(([a, valorA], [b, valorB]) => comparar(a, b) || comparar(valorA, valorB))
+    .map(([nombre, valor]) => `${nombre}=${valor}`)
     .join('&');
 }
 
@@ -81,7 +89,7 @@ export async function firmarUrl(
   const alcance = [dia, region, SERVICIO, CIERRE].join('/');
 
   const firmadas = Object.entries({ ...cabeceras, host: new URL(origen).host }).sort(([a], [b]) =>
-    a < b ? -1 : 1,
+    comparar(a, b),
   );
   const nombres = firmadas.map(([nombre]) => nombre).join(';');
   const rutaCodificada = codificarRuta(ruta);

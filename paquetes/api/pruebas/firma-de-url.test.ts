@@ -23,8 +23,9 @@ function recalcular(url: string, metodo: string, cabeceras: Record<string, strin
       .join('');
   const consulta = [...searchParams]
     .filter(([nombre]) => nombre !== 'X-Amz-Signature')
-    .map(([nombre, valor]) => `${codificar(nombre)}=${codificar(valor)}`)
-    .sort()
+    .map(([nombre, valor]) => [codificar(nombre), codificar(valor)] as const)
+    .sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+    .map(([nombre, valor]) => `${nombre}=${valor}`)
     .join('&');
   const todas: Record<string, string> = { ...cabeceras, host };
   const firmadas = (searchParams.get('X-Amz-SignedHeaders') ?? '').split(';');
@@ -128,6 +129,14 @@ describe('firma de URL con AWS Signature V4', () => {
     expect(url).toContain('/bucket/%C3%B1and%C3%BA%20%281%29%27%2A%21%2B.mp3?');
     expect(url).toContain('filename%3D%22a%20b.mp3%22%3B%20x%3D~%27%28%29%2A%21%2B%2F%C3%B1');
     expect(new URL(url).host).toBe('127.0.0.1:9000');
+    expect(firmaDe(url)).toBe(recalcular(url, 'GET'));
+  });
+
+  it('ordena la consulta por nombre, no por «nombre=valor»', async () => {
+    // `-` va antes que `=`: ordenando la cadena entera, `a-b` quedaría primero.
+    const consulta = { 'a-b': '2', a: '1' };
+    const url = await firmarUrl(EJEMPLO, { ...PUT, metodo: 'GET', cabeceras: {}, consulta }, FECHA);
+    expect(url).toMatch(/&a=1&a-b=2&X-Amz-Signature=/);
     expect(firmaDe(url)).toBe(recalcular(url, 'GET'));
   });
 

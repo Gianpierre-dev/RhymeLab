@@ -9,6 +9,7 @@ export const CODIGOS_DE_ERROR = [
   'cuerpo_demasiado_grande',
   'cuota_excedida',
   'datos_invalidos',
+  /** Una subida descartada, o eliminada recién subida, cuenta hasta 16 minutos después de pedirla. */
   'demasiadas_subidas',
   'demasiados_intentos',
   'email_registrado',

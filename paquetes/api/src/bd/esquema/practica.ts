@@ -54,12 +54,13 @@ export const archivo = pgTable(
     /** Con el que se descarga, ya saneado. */
     nombre: text('nombre').notNull(),
     tipoMime: text('tipo_mime').notNull(),
+    /** Lo que ocupa. Pasa a 0 al borrar su objeto cuando ya no se puede volver a subir. */
     tamanoBytes: bigint('tamano_bytes', { mode: 'number' }).notNull(),
     creadoEn: fecha('creado_en').notNull(),
     confirmadoEn: fecha('confirmado_en'),
-    /** Cuándo deja de ocupar espacio si nadie lo usa. */
+    /** Cuándo se descarta si nadie lo usa. */
     venceEn: fecha('vence_en'),
-    /** Desde cuándo toca intentar borrar su objeto; ya no ocupa espacio. */
+    /** Desde cuándo toca intentar borrar su objeto. Con este dato ya no se puede usar. */
     borrarDesde: fecha('borrar_desde'),
   },
   (t) => [

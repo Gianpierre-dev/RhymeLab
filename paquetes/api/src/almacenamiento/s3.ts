@@ -1,10 +1,9 @@
 import { cadenaDeCausas, codigoDe } from '../causas';
 import type { ConfiguracionDeAlmacenamiento } from '../configuracion';
-import { ErrorDeAlmacenamiento, type Almacenamiento } from './almacenamiento';
+import { ErrorDeAlmacenamiento, VIGENCIA_DE_URL, type Almacenamiento } from './almacenamiento';
 import { firmarUrl, type PeticionAFirmar } from './firma';
 
-/** Alcanza para empezar la subida; una ya empezada puede terminar después. */
-const VIGENCIA_PARA_EL_NAVEGADOR = 15 * 60;
+const VIGENCIA_PARA_EL_NAVEGADOR = VIGENCIA_DE_URL / 1_000;
 const VIGENCIA_PROPIA = 60;
 const ESPERA_MAXIMA = 5_000;
 

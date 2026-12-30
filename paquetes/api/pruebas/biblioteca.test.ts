@@ -39,6 +39,7 @@ beforeEach(async () => {
 afterEach(() => {
   entorno.almacenamiento.caido = false;
   entorno.almacenamiento.alConsultar = () => Promise.resolve();
+  entorno.almacenamiento.alBorrar = () => Promise.resolve();
 });
 
 const pedir = (cambios: Record<string, unknown> = {}, usuario = ana) =>
@@ -197,12 +198,30 @@ describe('espacio por usuario', () => {
 });
 
 describe('confirmar', () => {
-  it('sin objeto: lo descarta y libera el espacio', async () => {
+  it('sin objeto: lo descarta, y el espacio se libera cuando vence su URL', async () => {
     await ocupar(CUOTAS.bytesPorUsuario - 1_000);
-    const { archivoId } = await pedirSubida(ana);
+    const { archivoId, url } = await pedirSubida(ana);
+    const clave = await claveDe(archivoId);
     await esperarError(await confirmar(ana, archivoId), 409, 'subida_incompleta');
     await esperarError(await confirmar(ana, archivoId), 404, 'no_encontrado');
+
+    entorno.reloj.avanzar(15 * MINUTO);
+    // Es el último instante de la URL: el objeto todavía puede llegar.
+    expect(entorno.almacenamiento.poner(url, 'audio/mpeg', 1_000)).toBe(true);
+    await esperarError(await pedir({ bytes: 1 }), 409, 'espacio_insuficiente');
+    entorno.reloj.avanzar(MINUTO);
     expect((await pedir({ bytes: 1_000 })).status).toBe(201);
+    expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
+  });
+
+  it('descartar subidas no deja lugar a otras mientras sus URL sirvan', async () => {
+    for (let i = 0; i < CUOTAS.subidasEnCurso; i++) {
+      const { archivoId } = await pedirSubida(ana);
+      await esperarError(await confirmar(ana, archivoId), 409, 'subida_incompleta');
+    }
+    await esperarError(await pedir(), 409, 'demasiadas_subidas');
+    entorno.reloj.avanzar(16 * MINUTO);
+    expect((await pedir()).status).toBe(201);
   });
 
   it('con otro tamaño: borra el objeto y no lo registra', async () => {
@@ -273,7 +292,72 @@ describe('borrado de objetos', () => {
   const enviarPista = (id: string, versionConocida: number, archivoId: string) =>
     ana.enviar('pistas', { id, versionConocida, datos: pistaDePrueba(archivoId) });
 
-  it('si falla, el espacio queda libre y se reintenta más tarde', async () => {
+  it('al eliminar un registro con su URL vigente, sigue ocupando espacio hasta que vence', async () => {
+    await ocupar(CUOTAS.bytesPorUsuario - 1_000);
+    const { archivoId, url } = await pedirSubida(ana);
+    const clave = await claveDe(archivoId);
+    entorno.almacenamiento.poner(url, 'audio/mpeg', 1_000);
+    await confirmar(ana, archivoId);
+    const id = randomUUID();
+    await enviarPista(id, 0, archivoId);
+    await ana.enviar('pistas', { id, versionConocida: 1, eliminado: true });
+    expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
+
+    expect(entorno.almacenamiento.poner(url, 'audio/mpeg', 1_000)).toBe(true);
+    await esperarError(await pedir({ bytes: 1 }), 409, 'espacio_insuficiente');
+    entorno.reloj.avanzar(16 * MINUTO);
+    expect((await pedir({ bytes: 1_000 })).status).toBe(201);
+    expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
+  });
+
+  it('eliminar registros recién subidos tampoco elude el tope de subidas en curso', async () => {
+    for (let i = 0; i < CUOTAS.subidasEnCurso; i++) {
+      const id = randomUUID();
+      await enviarPista(id, 0, await subirArchivo(entorno, ana, 'pista'));
+      await ana.enviar('pistas', { id, versionConocida: 1, eliminado: true });
+    }
+    await esperarError(await pedir(), 409, 'demasiadas_subidas');
+  });
+
+  it('una subida empezada antes de vencer su URL y terminada después también se borra', async () => {
+    const { archivoId } = await pedirSubida(ana);
+    const clave = await claveDe(archivoId);
+    await confirmar(ana, archivoId);
+    entorno.reloj.avanzar(16 * MINUTO);
+    await pedirSubida(ana);
+    entorno.almacenamiento.objetos.set(clave, { bytes: 1_000, tipo: 'audio/mpeg' });
+    entorno.reloj.avanzar(HORA);
+    await pedirSubida(ana);
+    expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
+    expect(await filaDe(archivoId)).toBeUndefined();
+  });
+
+  it('con el almacenamiento colgado, sincronizar responde igual y el borrado termina después', async () => {
+    const archivoId = await subirArchivo(entorno, ana, 'pista');
+    const clave = await claveDe(archivoId);
+    const id = randomUUID();
+    await enviarPista(id, 0, archivoId);
+    entorno.reloj.avanzar(2 * HORA);
+
+    let soltar = () => {};
+    const colgado = new Promise<void>((resolver) => {
+      soltar = resolver;
+    });
+    entorno.almacenamiento.alBorrar = () => colgado;
+    const espera = new Promise((resolver) => setTimeout(resolver, 2_000, 'sin respuesta'));
+    const envio = ana.enviar('pistas', { id, versionConocida: 1, eliminado: true });
+    try {
+      expect(await Promise.race([envio, espera])).toMatchObject({ estado: 'aplicado', version: 2 });
+      expect((await filaDe(archivoId))?.borrarDesde).toBeInstanceOf(Date);
+    } finally {
+      soltar();
+      await envio;
+    }
+    await vi.waitFor(async () => expect(await filaDe(archivoId)).toBeUndefined());
+    expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
+  });
+
+  it('si falla, sigue ocupando espacio y se reintenta más tarde', async () => {
     const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
     const archivoId = await subirArchivo(entorno, ana, 'pista');
     const clave = await claveDe(archivoId);
@@ -291,11 +375,11 @@ describe('borrado de objetos', () => {
     expect((await filaDe(archivoId))?.borrarDesde).toBeInstanceOf(Date);
 
     entorno.almacenamiento.caido = false;
-    // El espacio ya está libre, y todavía no toca reintentar.
-    expect((await pedir({ bytes: 1_000 })).status).toBe(201);
+    // Todavía no toca reintentar.
+    await esperarError(await pedir({ bytes: 1_000 }), 409, 'espacio_insuficiente');
     expect(entorno.almacenamiento.objetos.has(clave)).toBe(true);
     entorno.reloj.avanzar(10 * MINUTO);
-    await pedir({ bytes: 1 });
+    expect((await pedir({ bytes: 1_000 })).status).toBe(201);
     expect(entorno.almacenamiento.objetos.has(clave)).toBe(false);
     expect(await filaDe(archivoId)).toBeUndefined();
   });
@@ -332,17 +416,16 @@ describe('borrado de objetos', () => {
 describe('límite de uso', () => {
   it('frena quien pide URL de subida sin parar', async () => {
     const estados: number[] = [];
-    // Nadie sube nada: cada confirmación descarta la anterior y deja lugar a otra.
-    for (let i = 0; i < 121; i++) {
-      const respuesta = await pedir({ bytes: 1 });
-      estados.push(respuesta.status);
-      if (respuesta.status !== 201) {
-        expect(Number(respuesta.headers.get('retry-after'))).toBeGreaterThan(0);
-        break;
-      }
-      await confirmar(ana, ((await respuesta.json()) as { archivoId: string }).archivoId);
-    }
-    expect(estados).toEqual([...Array<number>(120).fill(201), 429]);
+    const { subidasEnCurso } = CUOTAS;
+    // Las rechazadas por el tope de subidas en curso también gastan intentos.
+    for (let i = 0; i < 120; i++) estados.push((await pedir({ bytes: 1 })).status);
+    expect(estados).toEqual([
+      ...Array<number>(subidasEnCurso).fill(201),
+      ...Array<number>(120 - subidasEnCurso).fill(409),
+    ]);
+    const frenada = await pedir({ bytes: 1 });
+    expect(frenada.status).toBe(429);
+    expect(Number(frenada.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 
   it('frena quien pide URL de descarga sin parar', async () => {

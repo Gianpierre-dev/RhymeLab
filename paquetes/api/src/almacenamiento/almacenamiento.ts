@@ -1,3 +1,9 @@
+/**
+ * Cuánto sirve una URL, en milisegundos. Alcanza para empezar la transferencia; una ya
+ * empezada puede terminar después.
+ */
+export const VIGENCIA_DE_URL = 15 * 60_000;
+
 export interface SubidaAFirmar {
   readonly clave: string;
   readonly tipo: string;

@@ -23,7 +23,7 @@ const ERRORES: Record<CodigoDeError, DescripcionDeError> = {
   datos_invalidos: { estado: 400, mensaje: 'Revisa los datos enviados.' },
   demasiadas_subidas: {
     estado: 409,
-    mensaje: 'Hay demasiadas subidas en curso. Espera a que termine alguna.',
+    mensaje: 'Hay demasiadas subidas recientes sin terminar. Vuelve a intentarlo en unos minutos.',
   },
   demasiados_intentos: {
     estado: 429,
