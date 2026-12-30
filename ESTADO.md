@@ -58,7 +58,7 @@ Nada. El código de las 12 fases está escrito y verificado con tests; falta pro
 ## Pendiente de entorno
 
 - Bun es una dependencia de desarrollo del workspace; no hace falta instalarlo en la máquina.
-- Falta una base PostgreSQL real (Railway) para probar la concurrencia entre conexiones: los tests corren contra PGlite, que usa una sola conexión.
+- Railway: proyecto `rhymelab` creado el 30/12/2026 con un servicio `Postgres` (PostgreSQL 18, volumen de 50 GB), enlazado a este repositorio con el CLI. La base solo tiene red privada: no hay dirección pública, así que todavía no se le aplicaron las migraciones ni se probó la concurrencia entre conexiones (los tests corren contra PGlite, que usa una sola conexión).
 - Wasabi: bucket `rhymelab-biblioteca` (us-east-1) creado el 30/12/2026, sin versionado, con CORS para `http://localhost:5173` (`PUT`, `GET`, `content-type`). Subir, consultar, descargar y borrar con URL prefirmadas funcionan contra el bucket real. Las credenciales están en `paquetes/api/.env.local`, sin versionar. Falta agregar a CORS el origen de producción y probar el flujo desde el navegador con la API y una base real.
 - En Railway hay que definir `ANFITRION` y `CABECERA_IP`.
 - La tabla del sugeridor se carga con `pnpm generar:rimas` y `pnpm --filter @rhymelab/api cargar:rimas`; falta probar la carga contra PostgreSQL real.
