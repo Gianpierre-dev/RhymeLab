@@ -57,6 +57,9 @@ describe('palabras que dependen del contexto', () => {
     ['no para nunca', ['no', 'pa', 'nun']],
     ['esto es para ti', ['es', 'es', 'ti']],
     ['que no entre nadie', ['no', 'en', 'na']],
+    ['entre y que penetre', ['en', 'ne']],
+    ['como o no como', ['co', 'no', 'co']],
+    ['entre tú y yo', ['tú', 'yo']],
     ['el sobre azul', ['so', 'zul']],
     ['sobre la mesa', ['me']],
   ])('%s → %j', (verso, esperado) => {

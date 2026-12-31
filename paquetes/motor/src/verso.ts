@@ -56,7 +56,8 @@ function aplicarAtonas(palabras: readonly PalabraDelVerso[]): void {
 
   palabras.forEach((palabra, indice) => {
     if (palabra === ultimaConSilabas) return;
-    if (esAtona(palabra.forma, palabra.reglaDeAtonas, palabras[indice - 1]?.forma)) {
+    const anterior = palabras[indice - 1]?.forma;
+    if (esAtona(palabra.forma, palabra.reglaDeAtonas, anterior, palabras[indice + 1]?.forma)) {
       palabra.tonicas = [];
     }
   });

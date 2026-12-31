@@ -68,19 +68,30 @@ const ANTECEDEN_A_SUSTANTIVO = new Set([
   ...['cada', 'otro', 'algún', 'ningún'],
 ]);
 
-function esTonicaPorContexto(forma: string, anterior: string | undefined): boolean {
-  if (anterior === undefined) return false;
-  if (forma === 'sobre' && ANTECEDEN_A_SUSTANTIVO.has(anterior)) return true;
-  return ATONAS_QUE_PUEDEN_SER_VERBO.has(forma) && ANTECEDEN_A_VERBO.has(anterior);
+/** Conjunciones que no siguen a una preposición ni a un comparativo: antes va un verbo. */
+const SIGUEN_A_VERBO = new Set(['y', 'e', 'o', 'u', 'ni']);
+
+function esTonicaPorContexto(
+  forma: string,
+  anterior: string | undefined,
+  siguiente: string | undefined,
+): boolean {
+  if (forma === 'sobre' && anterior !== undefined && ANTECEDEN_A_SUSTANTIVO.has(anterior)) {
+    return true;
+  }
+  if (!ATONAS_QUE_PUEDEN_SER_VERBO.has(forma)) return false;
+  if (siguiente !== undefined && SIGUEN_A_VERBO.has(siguiente)) return true;
+  return anterior !== undefined && ANTECEDEN_A_VERBO.has(anterior);
 }
 
-/** Indica si una palabra es átona dentro del verso, dada la palabra anterior. */
+/** Indica si una palabra es átona dentro del verso, dadas sus palabras vecinas. */
 export function esAtona(
   forma: string,
   regla: ReglaDeAtonas,
   anterior: string | undefined,
+  siguiente?: string,
 ): boolean {
   if (regla === 'ninguna') return false;
   if (regla === 'ingles') return ATONAS_DEL_INGLES.has(forma);
-  return ATONAS_DEL_ESPANOL.has(forma) && !esTonicaPorContexto(forma, anterior);
+  return ATONAS_DEL_ESPANOL.has(forma) && !esTonicaPorContexto(forma, anterior, siguiente);
 }
