@@ -55,6 +55,19 @@ describe('aspecto de los grupos', () => {
     expect(new Set(ids.map((id) => aspectos.get(id)?.color)).size).toBe(COLORES_DE_GRUPO);
   });
 
+  it('cuando los grupos abarcan toda la letra, los que comparten versos no comparten color', () => {
+    // Doce grupos abren y cierran la letra; otros seis solo aparecen en el medio.
+    const extremos = Array.from({ length: COLORES_DE_GRUPO }, (_, indice) => indice + 1);
+    const delMedio = Array.from({ length: 6 }, (_, indice) => COLORES_DE_GRUPO + indice + 1);
+    const versos = Array.from({ length: 41 }, (_, verso) => {
+      if (verso === 0 || verso === 40) return extremos.map(tramoDe);
+      return verso === 20 || verso === 21 ? delMedio.map(tramoDe) : [];
+    });
+    const aspectos = aspectosDeGrupos(versos);
+    expect(new Set(delMedio.map((id) => aspectos.get(id)?.color)).size).toBe(delMedio.length);
+    expect(delMedio.every((id) => aspectos.get(id)?.linea === 'abajo')).toBe(true);
+  });
+
   it('si coinciden más grupos que colores, el que repite color cambia de trazo', () => {
     const ids = Array.from({ length: COLORES_DE_GRUPO + 1 }, (_, indice) => indice + 1);
     const aspectos = aspectosDeGrupos([ids.map(tramoDe), ids.map(tramoDe)]);
